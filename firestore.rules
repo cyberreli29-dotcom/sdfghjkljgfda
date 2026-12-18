@@ -1,0 +1,708 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'cyber.reli29@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin()
+        || (isVerifiedUser() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isSanctionClear(priv) {
+      return !('moderationStatus' in priv)
+        || priv.moderationStatus == 'active'
+        || (
+          priv.moderationStatus == 'timeout'
+          && (!('timeoutUntilMs' in priv) || priv.timeoutUntilMs <= request.time.toMillis())
+        );
+    }
+
+    function isNotSanctioned() {
+      return isAdmin()
+        || !exists(/databases/$(database)/documents/userPrivate/$(request.auth.uid))
+        || isSanctionClear(get(/databases/$(database)/documents/userPrivate/$(request.auth.uid)).data);
+    }
+
+    function isValidSubject(subject) {
+      return subject in [
+        'anatomie',
+        'biologie',
+        'org_chemie',
+        'ana_chemie',
+        'italienisch',
+        'deutsch',
+        'geschichte',
+        'englisch',
+        'mathematik',
+        'physik',
+        'religion'
+      ];
+    }
+
+    function isValidGlow(glow) {
+      return glow in ['', 'glow-cyber', 'glow-gold', 'glow-holo', 'glow-plasma', 'glow-vip', 'glow-royal-ruby', 'glow-cyber-creator'];
+    }
+
+    function isValidGameCategory(categoryId) {
+      return categoryId in [
+        'all',
+        'anatomie-knochen-1',
+        'anatomie-bindegewebe-2',
+        'anatomie-gefaesssystem-3',
+        'anatomie-herz-4',
+        'physik-schwingungen-1',
+        'mathe-trigonometrie-1'
+      ];
+    }
+
+    function isValidActivityEvent(ev) {
+      return ev in [
+        'login',
+        'google_login',
+        'register',
+        'logout',
+        'donation_created',
+        'profile_updated',
+        'admin_ban',
+        'admin_timeout',
+        'admin_unban',
+        'admin_role_change',
+        'admin_title_change'
+      ];
+    }
+
+    function isAdminOnlyActivityEvent(ev) {
+      return ev in [
+        'admin_ban',
+        'admin_timeout',
+        'admin_unban',
+        'admin_role_change',
+        'admin_title_change'
+      ];
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidPublicProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'username', 'titleText', 'titleGlow',
+          'avatarMode', 'avatarOutfit', 'avatarHair', 'avatarEyes',
+          'avatarMouth', 'avatarPortraitId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'username', 'titleText', 'titleGlow',
+          'avatarMode', 'avatarOutfit', 'avatarHair', 'avatarEyes',
+          'avatarMouth', 'avatarPortraitId', 'gameBestScore', 'completedItems',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 24
+        && data.titleText is string && data.titleText.size() <= 32
+        && data.titleGlow is string && isValidGlow(data.titleGlow)
+        && data.avatarMode in ['custom', 'portrait']
+        && data.avatarOutfit is string && data.avatarOutfit.size() >= 1 && data.avatarOutfit.size() <= 32
+        && data.avatarHair is string && data.avatarHair.size() >= 1 && data.avatarHair.size() <= 32
+        && data.avatarEyes is string && data.avatarEyes.size() >= 1 && data.avatarEyes.size() <= 32
+        && data.avatarMouth is string && data.avatarMouth.size() >= 1 && data.avatarMouth.size() <= 32
+        && data.avatarPortraitId is string && data.avatarPortraitId.size() <= 64
+        && (!('gameBestScore' in data) || (data.gameBestScore is int && data.gameBestScore >= 0 && data.gameBestScore <= 1000000))
+        && (!('completedItems' in data) || (
+          data.completedItems is list
+          && data.completedItems.size() <= 20
+          && (data.completedItems.size() == 0 || (data.completedItems[0] is string && data.completedItems[0].size() >= 1 && data.completedItems[0].size() <= 80))
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'uid', 'email', 'lastLoginAt', 'lastActiveAt',
+          'loginCount', 'totalSeconds',
+          'moderationStatus', 'timeoutUntilMs', 'moderationReason',
+          'dashboardTourSeen', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && (!('lastLoginAt' in data) || data.lastLoginAt is timestamp)
+        && (!('lastActiveAt' in data) || data.lastActiveAt is timestamp)
+        && (!('loginCount' in data) || (data.loginCount is int && data.loginCount >= 0 && data.loginCount <= 1000000))
+        && (!('totalSeconds' in data) || (data.totalSeconds is int && data.totalSeconds >= 0 && data.totalSeconds <= 100000000))
+        && (!('moderationStatus' in data) || data.moderationStatus in ['active', 'timeout', 'banned'])
+        && (!('timeoutUntilMs' in data) || (data.timeoutUntilMs is int && data.timeoutUntilMs >= 0))
+        && (!('moderationReason' in data) || (data.moderationReason is string && data.moderationReason.size() <= 200))
+        && (!('dashboardTourSeen' in data) || data.dashboardTourSeen is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRecord(data, userId) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == userId
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTestItem(data) {
+      return data.keys().hasAll([
+          'title', 'subject', 'date', 'desc', 'summary',
+          'tasks', 'mindmap', 'visibility', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'subject', 'date', 'desc', 'summary',
+          'tasks', 'mindmap', 'visibility', 'authorUid', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.subject is string && isValidSubject(data.subject)
+        && data.date is string && data.date.size() >= 1 && data.date.size() <= 40
+        && data.desc is string && data.desc.size() >= 1 && data.desc.size() <= 500
+        && data.summary is string && data.summary.size() <= 8000
+        && data.tasks is string && data.tasks.size() <= 8000
+        && data.mindmap is string && data.mindmap.size() <= 8000
+        && data.visibility == 'class'
+        && isValidId(data.authorUid)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDonation(data) {
+      return data.keys().hasAll([
+          'subject', 'note', 'senderUid', 'senderName',
+          'status', 'images', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'subject', 'note', 'senderUid', 'senderName',
+          'status', 'images', 'createdAt', 'updatedAt'
+        ])
+        && data.subject is string && isValidSubject(data.subject)
+        && data.note is string && data.note.size() >= 1 && data.note.size() <= 240
+        && isValidId(data.senderUid)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 64
+        && data.status in ['open', 'done']
+        && data.images is list
+        && data.images.size() >= 1
+        && data.images.size() <= 4
+        && data.images[0] is string && data.images[0].size() <= 250000
+        && (data.images.size() < 2 || (data.images[1] is string && data.images[1].size() <= 250000))
+        && (data.images.size() < 3 || (data.images[2] is string && data.images[2].size() <= 250000))
+        && (data.images.size() < 4 || (data.images[3] is string && data.images[3].size() <= 250000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'actorUid', 'actorName', 'actorEmail', 'eventType', 'details', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid', 'actorName', 'actorEmail', 'eventType', 'details', 'targetUid', 'createdAt'
+        ])
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 64
+        && data.actorEmail is string && data.actorEmail.size() <= 254
+        && data.eventType is string && isValidActivityEvent(data.eventType)
+        && data.details is string && data.details.size() >= 1 && data.details.size() <= 240
+        && (!('targetUid' in data) || (data.targetUid is string && data.targetUid.size() <= 128))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'roomId', 'uid', 'authorName', 'authorTitle', 'authorTitleGlow',
+          'authorIsAdmin', 'avatarMode', 'avatarOutfit', 'avatarHair',
+          'avatarEyes', 'avatarMouth', 'avatarPortraitId', 'text', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'uid', 'authorName', 'authorTitle', 'authorTitleGlow',
+          'authorIsAdmin', 'avatarMode', 'avatarOutfit', 'avatarHair',
+          'avatarEyes', 'avatarMouth', 'avatarPortraitId', 'text', 'createdAt'
+        ])
+        && data.roomId == 'class'
+        && isValidId(data.uid)
+        && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 24
+        && data.authorTitle is string && data.authorTitle.size() <= 32
+        && data.authorTitleGlow is string && isValidGlow(data.authorTitleGlow)
+        && data.authorIsAdmin is bool
+        && data.avatarMode in ['custom', 'portrait']
+        && data.avatarOutfit is string && data.avatarOutfit.size() >= 1 && data.avatarOutfit.size() <= 32
+        && data.avatarHair is string && data.avatarHair.size() >= 1 && data.avatarHair.size() <= 32
+        && data.avatarEyes is string && data.avatarEyes.size() >= 1 && data.avatarEyes.size() <= 32
+        && data.avatarMouth is string && data.avatarMouth.size() >= 1 && data.avatarMouth.size() <= 32
+        && data.avatarPortraitId is string && data.avatarPortraitId.size() <= 64
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 500
+        && data.createdAt is timestamp;
+    }
+
+    function isValidGameLeaderboardEntry(data, entryId) {
+      return data.keys().hasAll([
+          'uid', 'categoryId', 'bestScore', 'username', 'titleText', 'titleGlow',
+          'isAdmin', 'avatarMode', 'avatarOutfit', 'avatarHair',
+          'avatarEyes', 'avatarMouth', 'avatarPortraitId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'categoryId', 'bestScore', 'username', 'titleText', 'titleGlow',
+          'isAdmin', 'avatarMode', 'avatarOutfit', 'avatarHair',
+          'avatarEyes', 'avatarMouth', 'avatarPortraitId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.categoryId is string && isValidGameCategory(data.categoryId)
+        && entryId == (data.uid + '__' + data.categoryId)
+        && data.bestScore is int && data.bestScore >= 1 && data.bestScore <= 1000000
+        && data.username is string && data.username.size() >= 1 && data.username.size() <= 24
+        && data.titleText is string && data.titleText.size() <= 32
+        && data.titleGlow is string && isValidGlow(data.titleGlow)
+        && data.isAdmin is bool
+        && data.avatarMode in ['custom', 'portrait']
+        && data.avatarOutfit is string && data.avatarOutfit.size() >= 1 && data.avatarOutfit.size() <= 32
+        && data.avatarHair is string && data.avatarHair.size() >= 1 && data.avatarHair.size() <= 32
+        && data.avatarEyes is string && data.avatarEyes.size() >= 1 && data.avatarEyes.size() <= 32
+        && data.avatarMouth is string && data.avatarMouth.size() >= 1 && data.avatarMouth.size() <= 32
+        && data.avatarPortraitId is string && data.avatarPortraitId.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentNote(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'ownerName', 'subject', 'title', 'pageCount', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'ownerName', 'subject', 'title', 'pageCount', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerUid)
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 32
+        && data.subject is string && isValidSubject(data.subject)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudentNotePage(data) {
+      return data.keys().hasAll([
+          'pageNumber', 'title', 'template', 'aspectRatio', 'backgroundDataUrl',
+          'strokes', 'textBoxes', 'images', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'pageNumber', 'title', 'template', 'aspectRatio', 'backgroundDataUrl',
+          'strokes', 'textBoxes', 'images', 'createdAt', 'updatedAt'
+        ])
+        && data.pageNumber is int && data.pageNumber >= 1 && data.pageNumber <= 40
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.template in ['lined', 'grid', 'dotted', 'blank']
+        && (data.aspectRatio is float || data.aspectRatio is int)
+        && data.aspectRatio >= 0.4 && data.aspectRatio <= 3.0
+        && data.backgroundDataUrl is string && data.backgroundDataUrl.size() <= 260000
+        && data.strokes is list && data.strokes.size() <= 450
+        && (data.strokes.size() == 0 || (
+          data.strokes[0] is map
+          && data.strokes[0].keys().hasOnly(['id', 'tool', 'color', 'widthRatio', 'points', 'shape'])
+        ))
+        && data.textBoxes is list && data.textBoxes.size() <= 60
+        && (data.textBoxes.size() == 0 || (
+          data.textBoxes[0] is map
+          && data.textBoxes[0].keys().hasOnly(['id', 'x', 'y', 'text', 'color', 'fontSizeRatio'])
+        ))
+        && data.images is list && data.images.size() <= 6
+        && (data.images.size() == 0 || (
+          data.images[0] is map
+          && data.images[0].keys().hasOnly(['id', 'x', 'y', 'w', 'h', 'dataUrl'])
+          && data.images[0].dataUrl is string && data.images[0].dataUrl.size() <= 180000
+        ))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // 4. Collection Match Blocks
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isVerifiedUser();
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.uid == request.auth.uid);
+
+      allow create: if isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            incoming().titleText == ''
+            && incoming().titleGlow == ''
+            && incoming().avatarMode == 'custom'
+            && incoming().avatarPortraitId != 'admin_cyber_custom'
+          )
+        );
+
+      allow update: if isValidId(userId)
+        && isValidPublicProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'titleText', 'titleGlow',
+              'avatarMode', 'avatarOutfit', 'avatarHair', 'avatarEyes',
+              'avatarMouth', 'avatarPortraitId', 'gameBestScore', 'completedItems',
+              'updatedAt'
+            ])
+          )
+          || (
+            isOwner(userId)
+            && isNotSanctioned()
+            && incoming().titleText == existing().titleText
+            && incoming().titleGlow == existing().titleGlow
+            && incoming().avatarMode == 'custom'
+            && incoming().avatarPortraitId != 'admin_cyber_custom'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'avatarMode', 'avatarOutfit', 'avatarHair',
+              'avatarEyes', 'avatarMouth', 'avatarPortraitId',
+              'gameBestScore', 'completedItems', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /userPrivate/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && isOwner(userId)
+        && incoming().uid == request.auth.uid
+        && (!('moderationStatus' in incoming()) || incoming().moderationStatus == 'active')
+        && (!('timeoutUntilMs' in incoming()) || incoming().timeoutUntilMs == 0)
+        && (!('moderationReason' in incoming()) || incoming().moderationReason == '')
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidUserPrivate(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isOwner(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'email', 'lastLoginAt', 'lastActiveAt',
+              'loginCount', 'totalSeconds', 'dashboardTourSeen', 'updatedAt'
+            ])
+          )
+          || (
+            isAdmin()
+            && userId != request.auth.uid
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'moderationStatus', 'timeoutUntilMs', 'moderationReason', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId)
+        && isValidAdminRecord(incoming(), userId)
+        && isAdmin()
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(userId) && isAdmin() && userId != request.auth.uid;
+    }
+
+    match /tests/{testId} {
+      allow get: if isValidId(testId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.visibility == 'class';
+
+      allow create: if isValidId(testId)
+        && isValidTestItem(incoming())
+        && isAdmin()
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(testId)
+        && isValidTestItem(incoming())
+        && isAdmin()
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subject', 'date', 'desc', 'summary', 'tasks', 'mindmap', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(testId) && isAdmin();
+    }
+
+    match /donations/{donationId} {
+      allow get: if isValidId(donationId) && (isAdmin() || (isVerifiedUser() && existing().senderUid == request.auth.uid));
+      allow list: if isAdmin() || (isVerifiedUser() && resource.data.senderUid == request.auth.uid);
+
+      allow create: if isValidId(donationId)
+        && isValidDonation(incoming())
+        && isVerifiedUser()
+        && isNotSanctioned()
+        && incoming().senderUid == request.auth.uid
+        && incoming().status == 'open'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(donationId)
+        && isValidDonation(incoming())
+        && incoming().senderUid == existing().senderUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'note', 'updatedAt']);
+
+      allow delete: if isValidId(donationId)
+        && (isAdmin() || (isVerifiedUser() && isNotSanctioned() && existing().senderUid == request.auth.uid && existing().status == 'open'));
+    }
+
+    match /activityLogs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId)
+        && isValidActivityLog(incoming())
+        && isVerifiedUser()
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && (
+          isAdmin()
+          || !isAdminOnlyActivityEvent(incoming().eventType)
+        );
+
+      allow update: if false;
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    match /chatMessages/{messageId} {
+      allow get: if isValidId(messageId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && resource.data.roomId == 'class';
+
+      allow create: if isValidId(messageId)
+        && isVerifiedUser()
+        && isValidChatMessage(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && isNotSanctioned()
+        && (
+          (isAdmin() && incoming().authorIsAdmin == true)
+          || (!isAdmin() && incoming().authorIsAdmin == false && incoming().avatarMode == 'custom' && incoming().avatarPortraitId != 'admin_cyber_custom')
+        )
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+        && incoming().authorName == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
+        && incoming().authorTitle == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleText
+        && incoming().authorTitleGlow == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleGlow;
+
+      allow update: if false;
+
+      allow delete: if isValidId(messageId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && isNotSanctioned() && existing().uid == request.auth.uid)
+        );
+    }
+
+    match /gameLeaderboard/{entryId} {
+      allow get: if isValidId(entryId) && isVerifiedUser();
+      allow list: if isVerifiedUser() && isValidGameCategory(resource.data.categoryId);
+
+      allow create: if isValidId(entryId)
+        && isVerifiedUser()
+        && isValidGameLeaderboardEntry(incoming(), entryId)
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isNotSanctioned()
+        && (
+          (isAdmin() && incoming().isAdmin == true)
+          || (!isAdmin() && incoming().isAdmin == false && incoming().avatarMode == 'custom' && incoming().avatarPortraitId != 'admin_cyber_custom')
+        )
+        && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+        && incoming().username == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
+        && incoming().titleText == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleText
+        && incoming().titleGlow == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleGlow;
+
+      allow update: if isValidId(entryId)
+        && isVerifiedUser()
+        && isValidGameLeaderboardEntry(incoming(), entryId)
+        && incoming().uid == existing().uid
+        && incoming().categoryId == existing().categoryId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'bestScore', 'username', 'titleText', 'titleGlow', 'isAdmin',
+              'avatarMode', 'avatarOutfit', 'avatarHair', 'avatarEyes',
+              'avatarMouth', 'avatarPortraitId', 'updatedAt'
+            ])
+          )
+          || (
+            isOwner(existing().uid)
+            && isNotSanctioned()
+            && incoming().bestScore >= existing().bestScore
+            && (
+              (isAdmin() && incoming().isAdmin == true)
+              || (!isAdmin() && incoming().isAdmin == false && incoming().avatarMode == 'custom' && incoming().avatarPortraitId != 'admin_cyber_custom')
+            )
+            && exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid))
+            && incoming().username == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.username
+            && incoming().titleText == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleText
+            && incoming().titleGlow == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.titleGlow
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'bestScore', 'username', 'titleText', 'titleGlow', 'isAdmin',
+              'avatarMode', 'avatarOutfit', 'avatarHair', 'avatarEyes',
+              'avatarMouth', 'avatarPortraitId', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(entryId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && isNotSanctioned() && existing().uid == request.auth.uid)
+        );
+    }
+
+    match /studentNotes/{noteId} {
+      allow get: if isValidId(noteId)
+        && (isAdmin() || (isVerifiedUser() && (resource == null || existing().ownerUid == request.auth.uid)));
+      allow list: if isAdmin()
+        || (isVerifiedUser() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if isValidId(noteId)
+        && isValidStudentNote(incoming())
+        && isVerifiedUser()
+        && isNotSanctioned()
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(noteId)
+        && isValidStudentNote(incoming())
+        && isOwner(existing().ownerUid)
+        && isNotSanctioned()
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().subject == existing().subject
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'ownerName', 'pageCount', 'updatedAt'
+        ]);
+
+      allow delete: if isValidId(noteId)
+        && (
+          isAdmin()
+          || (isVerifiedUser() && isNotSanctioned() && existing().ownerUid == request.auth.uid)
+        );
+
+      match /pages/{pageId} {
+        allow get: if isValidId(noteId) && isValidId(pageId)
+          && (
+            isAdmin()
+            || (
+              isVerifiedUser()
+              && exists(/databases/$(database)/documents/studentNotes/$(noteId))
+              && get(/databases/$(database)/documents/studentNotes/$(noteId)).data.ownerUid == request.auth.uid
+            )
+          );
+
+        allow list: if isValidId(noteId)
+          && (
+            isAdmin()
+            || (
+              isVerifiedUser()
+              && exists(/databases/$(database)/documents/studentNotes/$(noteId))
+              && get(/databases/$(database)/documents/studentNotes/$(noteId)).data.ownerUid == request.auth.uid
+            )
+          );
+
+        allow create: if isValidId(noteId) && isValidId(pageId)
+          && isValidStudentNotePage(incoming())
+          && isVerifiedUser()
+          && isNotSanctioned()
+          && exists(/databases/$(database)/documents/studentNotes/$(noteId))
+          && get(/databases/$(database)/documents/studentNotes/$(noteId)).data.ownerUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(noteId) && isValidId(pageId)
+          && isValidStudentNotePage(incoming())
+          && isVerifiedUser()
+          && isNotSanctioned()
+          && exists(/databases/$(database)/documents/studentNotes/$(noteId))
+          && get(/databases/$(database)/documents/studentNotes/$(noteId)).data.ownerUid == request.auth.uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'pageNumber', 'title', 'template', 'aspectRatio',
+            'backgroundDataUrl', 'strokes', 'textBoxes', 'images', 'updatedAt'
+          ]);
+
+        allow delete: if isValidId(noteId) && isValidId(pageId)
+          && (
+            isAdmin()
+            || (
+              isVerifiedUser()
+              && isNotSanctioned()
+              && exists(/databases/$(database)/documents/studentNotes/$(noteId))
+              && get(/databases/$(database)/documents/studentNotes/$(noteId)).data.ownerUid == request.auth.uid
+            )
+          );
+      }
+    }
+  }
+}
+
+

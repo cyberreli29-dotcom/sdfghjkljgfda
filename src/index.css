@@ -1,0 +1,388 @@
+@import "tailwindcss";
+
+:root {
+  --bg-main: #f4f7f6;
+  --bg-card: #ffffff;
+  --navy: #0b2545;
+  --primary: #16a34a;
+  --primary-dark: #0f5c2b;
+  --primary-light: #dcfce7;
+  --accent: #0d9488;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border: #d8e6df;
+}
+
+@layer base {
+  body {
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--bg-main);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+    background-image:
+      radial-gradient(circle at 12% 15%, rgba(22, 163, 74, 0.06) 0%, transparent 40%),
+      radial-gradient(circle at 88% 82%, rgba(13, 148, 136, 0.07) 0%, transparent 40%);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Leuchtende Spielertitel (vom Admin vergeben) */
+@layer components {
+  .player-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #ffffff;
+    white-space: nowrap;
+  }
+}
+
+.glow-cyber {
+  background: linear-gradient(90deg, #06b6d4, #10b981);
+  border: 1px solid #a5f3fc;
+  text-shadow: 0 0 8px #ffffff, 0 0 14px #22d3ee;
+  animation: pulseCyber 2s ease-in-out infinite;
+}
+
+.glow-gold {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+  border: 1px solid #fde68a;
+  text-shadow: 0 0 8px #fffbeb, 0 0 14px #f59e0b;
+  animation: pulseGold 2s ease-in-out infinite;
+}
+
+.glow-holo {
+  background: linear-gradient(120deg, #ec4899, #8b5cf6, #06b6d4, #22c55e, #ec4899);
+  background-size: 250% 250%;
+  border: 1px solid #f5d0fe;
+  text-shadow: 0 0 8px #ffffff, 0 0 14px #e879f9;
+  box-shadow: 0 0 15px rgba(192, 132, 252, 0.85), 0 0 28px rgba(56, 189, 248, 0.65);
+  animation: holoShift 3.2s linear infinite;
+}
+
+.glow-plasma {
+  background: linear-gradient(90deg, #16a34a, #4ade80, #0d9488);
+  border: 1px solid #bbf7d0;
+  text-shadow: 0 0 8px #ffffff, 0 0 15px #4ade80;
+  animation: pulsePlasma 1.8s ease-in-out infinite;
+}
+
+.glow-vip {
+  background: linear-gradient(90deg, #be123c, #db2777, #7e22ce);
+  border: 1px solid #fbcfe8;
+  text-shadow: 0 0 8px #ffffff, 0 0 14px #f472b6;
+  animation: pulseVip 2s ease-in-out infinite;
+}
+
+@keyframes pulseCyber {
+  0%, 100% { box-shadow: 0 0 10px rgba(34, 211, 238, 0.75), 0 0 20px rgba(16, 185, 129, 0.5); }
+  50% { box-shadow: 0 0 18px rgba(34, 211, 238, 1), 0 0 32px rgba(16, 185, 129, 0.9); }
+}
+
+@keyframes pulseGold {
+  0%, 100% { box-shadow: 0 0 10px rgba(245, 158, 11, 0.75), 0 0 20px rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 18px rgba(251, 191, 36, 1), 0 0 32px rgba(239, 68, 68, 0.9); }
+}
+
+@keyframes holoShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes pulsePlasma {
+  0%, 100% { box-shadow: 0 0 10px rgba(74, 222, 128, 0.75), 0 0 20px rgba(22, 163, 74, 0.5); }
+  50% { box-shadow: 0 0 18px rgba(74, 222, 128, 1), 0 0 32px rgba(22, 163, 74, 0.9); }
+}
+
+@keyframes pulseVip {
+  0%, 100% { box-shadow: 0 0 10px rgba(244, 114, 182, 0.75), 0 0 20px rgba(190, 18, 60, 0.5); }
+  50% { box-shadow: 0 0 18px rgba(244, 114, 182, 1), 0 0 32px rgba(190, 18, 60, 0.85); }
+}
+
+@keyframes mascotBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes mascotFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3.5px); }
+}
+
+@keyframes cardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tourBubbleIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tourStepFade {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-mascot-bounce {
+  animation: mascotBounce 2.6s ease-in-out infinite;
+}
+
+.animate-mascot-float {
+  animation: mascotFloat 3.4s ease-in-out infinite;
+}
+
+.animate-card-enter {
+  animation: cardFadeUp 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tour-bubble {
+  animation: tourBubbleIn 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-tour-step {
+  animation: tourStepFade 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* 3D Karteikarten-Perspektive & Aufleucht-Effekte */
+.perspective-1400 {
+  perspective: 1400px;
+}
+
+.preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.backface-hidden {
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.rotate-y-180 {
+  transform: rotateY(180deg);
+}
+
+@keyframes flashcardShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.animate-card-shimmer {
+  animation: flashcardShimmer 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes quizGlassEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.012);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes quizOptionIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes quizCorrectPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.028); }
+  100% { transform: scale(1); }
+}
+
+@keyframes quizWrongShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+
+@keyframes quizReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-quiz-glass {
+  animation: quizGlassEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-quiz-option {
+  animation: quizOptionIn 0.32s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-quiz-correct {
+  animation: quizCorrectPop 0.36s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-quiz-wrong {
+  animation: quizWrongShake 0.38s ease-out both;
+}
+
+.animate-quiz-reveal {
+  animation: quizReveal 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes teacherSubjectAura {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2.5px rgba(250, 204, 21, 0.82),
+      0 0 18px rgba(16, 185, 129, 0.65),
+      0 0 34px rgba(250, 204, 21, 0.34);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3.5px rgba(253, 224, 71, 0.98),
+      0 0 28px rgba(16, 185, 129, 0.92),
+      0 0 46px rgba(250, 204, 21, 0.55);
+  }
+}
+
+@keyframes teacherDotPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.8);
+  }
+  50% {
+    transform: scale(1.22);
+    box-shadow: 0 0 0 6px rgba(250, 204, 21, 0);
+  }
+}
+
+.teacher-subject-glow {
+  border-color: #facc15 !important;
+  animation: teacherSubjectAura 1.9s ease-in-out infinite;
+}
+
+.teacher-glow-dot {
+  animation: teacherDotPulse 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-cyber,
+  .glow-gold,
+  .glow-holo,
+  .glow-plasma,
+  .glow-vip,
+  .teacher-subject-glow,
+  .teacher-glow-dot,
+  .animate-mascot-bounce,
+  .animate-mascot-float,
+  .animate-card-enter,
+  .animate-tour-bubble,
+  .animate-tour-step,
+  .animate-card-shimmer,
+  .animate-quiz-glass,
+  .animate-quiz-option,
+  .animate-quiz-correct,
+  .animate-quiz-wrong,
+  .animate-quiz-reveal {
+    animation: none !important;
+  }
+}
+
+/* Saubere Schulbuch-Darstellung für KaTeX-Formeln & mehrzeilige Rechnungen */
+.katex-display {
+  margin: 0.4rem 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 0.2rem 0.1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.math-school-block .katex-display {
+  text-align: left !important;
+}
+
+.katex-display > .katex,
+.math-school-block .katex-display > .katex {
+  text-align: left !important;
+}
+
+.math-school-block .katex-display > .katex {
+  font-size: 0.92em;
+}
+
+@media (min-width: 640px) {
+  .math-school-block .katex-display > .katex {
+    font-size: 1.02em;
+  }
+}
+
+.katex .mfrac .frac-line {
+  border-bottom-width: 1.25px;
+}
+
+

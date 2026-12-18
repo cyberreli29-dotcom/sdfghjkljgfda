@@ -1,0 +1,741 @@
+{
+  "entities": {
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Publicly visible non-PII class profile for a student or admin including username, glowing title, and avatar configuration.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "titleText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "titleGlow": {
+          "type": "string",
+          "enum": ["", "glow-cyber", "glow-gold", "glow-holo", "glow-plasma", "glow-vip", "glow-royal-ruby", "glow-cyber-creator"]
+        },
+        "avatarMode": {
+          "type": "string",
+          "enum": ["custom", "portrait"]
+        },
+        "avatarOutfit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarHair": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarEyes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarMouth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarPortraitId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "gameBestScore": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "completedItems": {
+          "type": "array",
+          "description": "Bounded list (max 20) of completed practice test or flashcard milestone labels."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "titleText",
+        "titleGlow",
+        "avatarMode",
+        "avatarOutfit",
+        "avatarHair",
+        "avatarEyes",
+        "avatarMouth",
+        "avatarPortraitId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Strictly isolated PII and session activity document storing email, last login, last active timestamp, login count, and usage duration, readable only by the owner or an admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActiveAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "loginCount": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "totalSeconds": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100000000
+        },
+        "moderationStatus": {
+          "type": "string",
+          "enum": ["active", "timeout", "banned"]
+        },
+        "timeoutUntilMs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "moderationReason": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "dashboardTourSeen": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted RBAC marker document granting admin privileges to the referenced user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "TestItem": {
+      "title": "TestItem",
+      "description": "Class test or exam preparation entry containing summary, practice tasks, and mindmap notes.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "subject": {
+          "type": "string",
+          "enum": [
+            "anatomie",
+            "biologie",
+            "org_chemie",
+            "ana_chemie",
+            "italienisch",
+            "deutsch",
+            "geschichte",
+            "englisch",
+            "mathematik",
+            "physik",
+            "religion"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "desc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "tasks": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "mindmap": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 8000
+        },
+        "visibility": {
+          "type": "string",
+          "enum": ["class"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "subject",
+        "date",
+        "desc",
+        "summary",
+        "tasks",
+        "mindmap",
+        "visibility",
+        "authorUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Donation": {
+      "title": "Donation",
+      "description": "Student note donation containing compressed study note images for a subject.",
+      "type": "object",
+      "properties": {
+        "subject": {
+          "type": "string",
+          "enum": [
+            "anatomie",
+            "biologie",
+            "org_chemie",
+            "ana_chemie",
+            "italienisch",
+            "deutsch",
+            "geschichte",
+            "englisch",
+            "mathematik",
+            "physik",
+            "religion"
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "senderUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "done"]
+        },
+        "images": {
+          "type": "array",
+          "description": "Bounded array (1 to 4) of compressed JPEG data URLs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "subject",
+        "note",
+        "senderUid",
+        "senderName",
+        "status",
+        "images",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable audit log entry capturing logins, registrations, submissions, profile updates, and admin moderation actions.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 254
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "login",
+            "google_login",
+            "register",
+            "logout",
+            "donation_created",
+            "profile_updated",
+            "admin_ban",
+            "admin_timeout",
+            "admin_unban",
+            "admin_role_change",
+            "admin_title_change"
+          ]
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "targetUid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorName",
+        "actorEmail",
+        "eventType",
+        "details",
+        "createdAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time class chat message authored by a verified signed-in user.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "enum": ["class"]
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "authorTitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "authorTitleGlow": {
+          "type": "string",
+          "enum": ["", "glow-cyber", "glow-gold", "glow-holo", "glow-plasma", "glow-vip", "glow-royal-ruby", "glow-cyber-creator"]
+        },
+        "authorIsAdmin": {
+          "type": "boolean"
+        },
+        "avatarMode": {
+          "type": "string",
+          "enum": ["custom", "portrait"]
+        },
+        "avatarOutfit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarHair": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarEyes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarMouth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarPortraitId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "uid",
+        "authorName",
+        "authorTitle",
+        "authorTitleGlow",
+        "authorIsAdmin",
+        "avatarMode",
+        "avatarOutfit",
+        "avatarHair",
+        "avatarEyes",
+        "avatarMouth",
+        "avatarPortraitId",
+        "text",
+        "createdAt"
+      ]
+    },
+    "GameLeaderboardEntry": {
+      "title": "GameLeaderboardEntry",
+      "description": "Best Bio-Flug score record per user and game category for the class leaderboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "categoryId": {
+          "type": "string",
+          "enum": [
+            "all",
+            "anatomie-knochen-1",
+            "anatomie-bindegewebe-2",
+            "anatomie-gefaesssystem-3",
+            "anatomie-herz-4",
+            "physik-schwingungen-1"
+          ]
+        },
+        "bestScore": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "titleText": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "titleGlow": {
+          "type": "string",
+          "enum": ["", "glow-cyber", "glow-gold", "glow-holo", "glow-plasma", "glow-vip", "glow-royal-ruby", "glow-cyber-creator"]
+        },
+        "isAdmin": {
+          "type": "boolean"
+        },
+        "avatarMode": {
+          "type": "string",
+          "enum": ["custom", "portrait"]
+        },
+        "avatarOutfit": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarHair": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarEyes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarMouth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "avatarPortraitId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "categoryId",
+        "bestScore",
+        "username",
+        "titleText",
+        "titleGlow",
+        "isAdmin",
+        "avatarMode",
+        "avatarOutfit",
+        "avatarHair",
+        "avatarEyes",
+        "avatarMouth",
+        "avatarPortraitId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentNote": {
+      "title": "StudentNote",
+      "description": "Student Mitschrift notebook metadata belonging to a verified user and a school subject, readable by the owner or Admins.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "subject": {
+          "type": "string",
+          "enum": [
+            "anatomie",
+            "biologie",
+            "org_chemie",
+            "ana_chemie",
+            "italienisch",
+            "deutsch",
+            "geschichte",
+            "englisch",
+            "mathematik",
+            "physik",
+            "religion"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "pageCount": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "ownerName",
+        "subject",
+        "title",
+        "pageCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentNotePage": {
+      "title": "StudentNotePage",
+      "description": "Individual writable page of a student Mitschrift containing paper template, optional compressed background/PPTX slide image, strokes, text boxes, and image layers.",
+      "type": "object",
+      "properties": {
+        "pageNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 40
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "template": {
+          "type": "string",
+          "enum": ["lined", "grid", "dotted", "blank"]
+        },
+        "aspectRatio": {
+          "type": "number",
+          "minimum": 0.4,
+          "maximum": 3.0
+        },
+        "backgroundDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 260000
+        },
+        "strokes": {
+          "type": "array",
+          "description": "Bounded list (max 450) of pen, marker, or shape strokes."
+        },
+        "textBoxes": {
+          "type": "array",
+          "description": "Bounded list (max 60) of text notes placed on the page."
+        },
+        "images": {
+          "type": "array",
+          "description": "Bounded list (max 6) of compressed image overlays placed on the page."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "pageNumber",
+        "title",
+        "template",
+        "aspectRatio",
+        "backgroundDataUrl",
+        "strokes",
+        "textBoxes",
+        "images",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "Non-PII profile documents for class members."
+    },
+    "/userPrivate/{userId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated PII, session stats, and moderation state for users."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role markers."
+    },
+    "/tests/{testId}": {
+      "schema": { "$ref": "#/entities/TestItem" },
+      "description": "Class 3BT1 tests, summaries, tasks, and mindmaps."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/Donation" },
+      "description": "Student note photo donations submitted to admins."
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable user and moderation activity log visible only to admins."
+    },
+    "/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Shared real-time class chat messages for verified signed-in users."
+    },
+    "/gameLeaderboard/{entryId}": {
+      "schema": { "$ref": "#/entities/GameLeaderboardEntry" },
+      "description": "Per-category Bio-Flug high-score records for verified signed-in class members."
+    },
+    "/studentNotes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudentNote" },
+      "description": "Student handwritten & imported Mitschriften organized per subject, readable by owner and Admins."
+    },
+    "/studentNotes/{noteId}/pages/{pageId}": {
+      "schema": { "$ref": "#/entities/StudentNotePage" },
+      "description": "Multi-page annotations, PPTX slide backgrounds, images, and strokes belonging to a StudentNote."
+    }
+  }
+}

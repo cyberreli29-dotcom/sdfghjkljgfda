@@ -1,0 +1,6 @@
+{
+  "name": "3BT1 – Lernplattform",
+  "description": "Digitale Lernplattform der Klasse 3BT1 mit E-Mail-Anmeldung, Tests, Zusammenfassungen, Mindmaps, Mitschriften-Spenden und personalisierbarem Avatar.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

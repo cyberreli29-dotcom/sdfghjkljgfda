@@ -1,0 +1,1496 @@
+### Hier ist die reparierte `index.html` (Bug behoben!)
+Ich habe die alte Session-Speicherung jetzt automatisch kompatibel gemacht und alle Speicher-Zugriffe abgesichert, damit die Seite **sofort wieder läuft**, ohne dass du erst Browserdaten löschen musst:
+
+```html
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3BT1 – Lernplattform</title>
+  <style>
+    :root {
+      --bg-main: #f3f8f6;
+      --bg-card: #ffffff;
+      --navy: #0b2545;
+      --primary: #16a34a;
+      --primary-dark: #0f5c2b;
+      --primary-light: #dcfce7;
+      --accent: #0d9488;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #d1e7dd;
+      --danger: #dc2626;
+      --shadow: 0 12px 28px -6px rgba(11, 37, 69, 0.12), 0 4px 10px -2px rgba(0, 0, 0, 0.04);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+
+    body {
+      background-color: var(--bg-main);
+      color: var(--text-main);
+      min-height: 100vh;
+      background-image: radial-gradient(circle at 12% 15%, rgba(22, 163, 74, 0.07) 0%, transparent 40%),
+                        radial-gradient(circle at 88% 82%, rgba(13, 148, 136, 0.08) 0%, transparent 40%);
+    }
+
+    body.tour-running { padding-bottom: 220px; }
+    .hidden { display: none !important; }
+
+    /* ================= LEUCHTENDE SPIELERTITEL ================= */
+    .player-title {
+      display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase; color: #ffffff; white-space: nowrap;
+    }
+    .glow-cyber { background: linear-gradient(90deg, #06b6d4, #10b981); border: 1px solid #a5f3fc; text-shadow: 0 0 8px #fff, 0 0 14px #22d3ee; animation: pulseCyber 2s ease-in-out infinite; }
+    .glow-gold { background: linear-gradient(90deg, #f59e0b, #ef4444); border: 1px solid #fde68a; text-shadow: 0 0 8px #fffbeb, 0 0 14px #f59e0b; animation: pulseGold 2s ease-in-out infinite; }
+    .glow-holo { background: linear-gradient(120deg, #ec4899, #8b5cf6, #06b6d4, #22c55e, #ec4899); background-size: 250% 250%; border: 1px solid #f5d0fe; text-shadow: 0 0 8px #fff, 0 0 14px #e879f9; box-shadow: 0 0 15px rgba(192,132,252,.85), 0 0 28px rgba(56,189,248,.65); animation: holoShift 3.2s linear infinite; }
+    .glow-plasma { background: linear-gradient(90deg, #16a34a, #4ade80, #0d9488); border: 1px solid #bbf7d0; text-shadow: 0 0 8px #fff, 0 0 15px #4ade80; animation: pulsePlasma 1.8s ease-in-out infinite; }
+    .glow-vip { background: linear-gradient(90deg, #be123c, #db2777, #7e22ce); border: 1px solid #fbcfe8; text-shadow: 0 0 8px #fff, 0 0 14px #f472b6; animation: pulseVip 2s ease-in-out infinite; }
+
+    @keyframes pulseCyber { 0%,100% { box-shadow: 0 0 10px rgba(34,211,238,.75), 0 0 20px rgba(16,185,129,.5); } 50% { box-shadow: 0 0 18px rgba(34,211,238,1), 0 0 32px rgba(16,185,129,.9); } }
+    @keyframes pulseGold { 0%,100% { box-shadow: 0 0 10px rgba(245,158,11,.75), 0 0 20px rgba(239,68,68,.5); } 50% { box-shadow: 0 0 18px rgba(251,191,36,1), 0 0 32px rgba(239,68,68,.9); } }
+    @keyframes holoShift { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+    @keyframes pulsePlasma { 0%,100% { box-shadow: 0 0 10px rgba(74,222,128,.75), 0 0 20px rgba(22,163,74,.5); } 50% { box-shadow: 0 0 18px rgba(74,222,128,1), 0 0 32px rgba(22,163,74,.9); } }
+    @keyframes pulseVip { 0%,100% { box-shadow: 0 0 10px rgba(244,114,182,.75), 0 0 20px rgba(190,18,60,.5); } 50% { box-shadow: 0 0 18px rgba(244,114,182,1), 0 0 32px rgba(190,18,60,.85); } }
+
+    /* ================= AVATAR BÜHNE ================= */
+    .avatar-stage { position: relative; width: 100%; aspect-ratio: 1 / 1; background: #fff; border-radius: 50%; overflow: hidden; border: 2px solid var(--border); flex-shrink: 0; }
+    .avatar-stage.square { border-radius: 22px; }
+    .avatar-layer { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .avatar-layer img { width: 100%; height: 100%; object-fit: contain; display: block; mix-blend-mode: multiply; }
+    .avatar-layer svg { width: 100%; height: 100%; display: block; }
+
+    /* ================= MASKOTTCHEN HELP-BUTTON ================= */
+    .mascot-trigger-btn {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px 5px 6px; border-radius: 999px;
+      border: 1.5px solid #86efac; background: linear-gradient(135deg, #f0fdf4, #ecfeff); color: var(--navy);
+      font-weight: 700; font-size: 0.84rem; cursor: pointer; box-shadow: 0 4px 12px rgba(13,148,136,0.14); transition: transform 0.15s;
+    }
+    .mascot-trigger-btn:hover { transform: translateY(-2px); }
+    .mascot-mini-circle { width: 30px; height: 30px; border-radius: 50%; background: #fff; border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; overflow: hidden; flex-shrink: 0; }
+    .login-top-help { position: fixed; top: 14px; right: 14px; z-index: 50; }
+
+    /* ================= LOGIN SCREEN ================= */
+    .login-wrapper { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 64px 20px 24px; }
+    .login-card { background: var(--bg-card); width: 100%; max-width: 420px; border-radius: 24px; padding: 30px 28px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .brand-header { text-align: center; margin-bottom: 18px; }
+    .brand-logo-box { display: flex; justify-content: center; margin-bottom: 6px; }
+    .brand-logo-img { width: 145px; height: auto; object-fit: contain; }
+    .brand-header p { font-size: 0.9rem; color: var(--text-muted); margin-top: 2px; }
+
+    .role-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--bg-main); padding: 4px; border-radius: 12px; margin-bottom: 20px; }
+    .role-tab { border: none; background: transparent; padding: 10px; border-radius: 9px; font-weight: 600; font-size: 0.9rem; color: var(--text-muted); cursor: pointer; }
+    .role-tab.active { background: var(--bg-card); color: var(--navy); box-shadow: 0 2px 6px rgba(0,0,0,0.06); }
+
+    .form-group { margin-bottom: 16px; }
+    .form-group label { display: block; font-size: 0.85rem; font-weight: 600; margin-bottom: 6px; color: var(--navy); }
+    .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 12px 14px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 0.95rem; background: #fff; }
+    .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: var(--accent); }
+
+    .btn-primary {
+      width: 100%; padding: 13px; border: none; border-radius: 12px;
+      background: linear-gradient(135deg, var(--navy), var(--accent), var(--primary));
+      color: white; font-size: 1rem; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary:hover { opacity: 0.95; transform: translateY(-1px); }
+
+    .error-box-mascot { display: flex; align-items: center; gap: 10px; color: var(--danger); background: #fee2e2; border: 1px solid #fecaca; padding: 10px 12px; border-radius: 12px; font-size: 0.85rem; font-weight: 600; margin-bottom: 16px; }
+    .success-box-mascot { display: flex; align-items: center; gap: 12px; color: var(--primary-dark); background: var(--primary-light); border: 1px solid #86efac; padding: 12px 14px; border-radius: 12px; font-size: 0.9rem; margin-bottom: 16px; font-weight: 600; }
+
+    /* ================= DASHBOARD LAYOUT ================= */
+    .navbar { background: #fff; border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 100; }
+    .nav-content { max-width: 1150px; margin: 0 auto; padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .nav-brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; color: var(--navy); }
+    .nav-logo-img { width: 42px; height: 42px; object-fit: contain; }
+    .nav-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+    .nav-profile-pill { display: inline-flex; align-items: center; gap: 8px; background: #f8fafc; border: 1.5px solid var(--border); padding: 4px 12px 4px 5px; border-radius: 999px; cursor: pointer; }
+    .nav-profile-pill:hover { border-color: var(--accent); }
+    .nav-profile-name { font-size: 0.85rem; font-weight: 700; color: var(--navy); }
+    .btn-small { padding: 8px 14px; border-radius: 10px; border: 1px solid var(--border); background: #fff; color: var(--navy); font-weight: 600; font-size: 0.85rem; cursor: pointer; }
+
+    .container { max-width: 1150px; margin: 0 auto; padding: 24px 20px 60px; }
+    .main-tabs { display: flex; gap: 10px; margin-bottom: 22px; flex-wrap: wrap; }
+    .main-tab-btn { padding: 11px 16px; border-radius: 14px; border: 1.5px solid var(--border); background: #fff; color: var(--navy); font-weight: 700; font-size: 0.9rem; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; }
+    .main-tab-btn.active { background: linear-gradient(135deg, var(--navy), var(--accent)); color: #fff; border-color: transparent; box-shadow: 0 6px 16px rgba(13,148,136,0.22); }
+    .count-pill { background: #fef3c7; color: #92400e; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 800; }
+
+    .hero-banner { background: linear-gradient(125deg, var(--navy), var(--accent), var(--primary)); color: #fff; padding: 26px; border-radius: 22px; margin-bottom: 24px; box-shadow: var(--shadow); }
+    .hero-banner h2 { font-size: 1.55rem; margin-bottom: 6px; }
+    .hero-banner p { opacity: 0.92; font-size: 0.94rem; max-width: 640px; }
+
+    .filters { display: flex; gap: 8px; margin-bottom: 26px; flex-wrap: wrap; }
+    .filter-btn { padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: #fff; color: var(--text-muted); font-weight: 600; font-size: 0.84rem; cursor: pointer; }
+    .filter-btn.active { background: linear-gradient(135deg, var(--navy), var(--accent)); color: #fff; border-color: transparent; }
+
+    .test-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+    .empty-state { grid-column: 1 / -1; background: var(--bg-card); border: 2px dashed var(--border); border-radius: 20px; padding: 40px 24px; text-align: center; color: var(--text-muted); }
+    .empty-state h3 { color: var(--navy); margin-bottom: 6px; font-size: 1.15rem; }
+
+    .test-card { background: var(--bg-card); border-radius: var(--radius); padding: 22px; border: 1px solid var(--border); box-shadow: 0 4px 12px rgba(0,0,0,0.03); display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; }
+    .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 8px; }
+    .subject-tag { font-size: 0.75rem; font-weight: 700; padding: 4px 10px; border-radius: 8px; text-transform: uppercase; }
+    .tag-anatomie { background: #e0f2fe; color: #075985; } .tag-biologie { background: #dcfce7; color: #166534; }
+    .tag-org_chemie { background: #ccfbf1; color: #115e59; } .tag-ana_chemie { background: #d1fae5; color: #065f46; }
+    .tag-italienisch { background: #fef3c7; color: #92400e; } .tag-deutsch { background: #ffe4e6; color: #9f1239; }
+    .tag-geschichte { background: #f3e8ff; color: #6b21a8; } .tag-englisch { background: #e0e7ff; color: #3730a3; }
+    .tag-mathematik { background: #ffedd5; color: #9a3412; } .tag-physik { background: #cffafe; color: #155e75; }
+    .tag-religion { background: #f1f5f9; color: #334155; }
+    .test-date { font-size: 0.82rem; color: var(--text-muted); font-weight: 600; }
+    .test-card h3 { font-size: 1.15rem; margin-bottom: 8px; color: var(--navy); }
+    .test-card p { font-size: 0.9rem; color: var(--text-muted); line-height: 1.5; margin-bottom: 18px; }
+    .card-footer { display: flex; justify-content: space-between; align-items: center; padding-top: 14px; border-top: 1px solid #f1f5f9; font-size: 0.85rem; font-weight: 600; color: var(--accent); }
+
+    /* ================= PROFIL & AVATAR EDITOR ================= */
+    .profile-layout { display: grid; grid-template-columns: 310px 1fr; gap: 24px; align-items: start; }
+    .profile-preview-card, .profile-editor-card { background: var(--bg-card); border-radius: 22px; padding: 24px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+    .profile-preview-card { text-align: center; position: sticky; top: 84px; }
+    .preview-avatar-box { width: 205px; margin: 0 auto 14px; }
+    .editor-cat-tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .editor-cat-btn { padding: 9px 14px; border-radius: 12px; border: 1.5px solid var(--border); background: var(--bg-main); color: var(--navy); font-weight: 700; font-size: 0.86rem; cursor: pointer; }
+    .editor-cat-btn.active { background: var(--navy); color: #fff; border-color: var(--navy); }
+    .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(105px, 1fr)); gap: 10px; margin-bottom: 20px; }
+    .part-option { border: 2px solid var(--border); border-radius: 14px; padding: 8px; background: #fff; cursor: pointer; text-align: center; }
+    .part-option.selected { border-color: var(--primary); background: #f0fdf4; box-shadow: 0 0 0 3px rgba(22,163,74,0.2); }
+    .part-thumb { width: 72px; height: 72px; margin: 0 auto 6px; border-radius: 10px; background: #fff; overflow: hidden; }
+    .part-label { font-size: 0.76rem; font-weight: 700; color: var(--navy); }
+
+    /* ================= ADMIN BENUTZER & TITEL ================= */
+    .user-admin-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+    .user-admin-card { background: var(--bg-card); border-radius: 18px; padding: 20px; border: 1px solid var(--border); box-shadow: 0 4px 14px rgba(0,0,0,0.04); display: flex; flex-direction: column; gap: 14px; }
+    .user-admin-head { display: flex; align-items: center; gap: 14px; }
+    .preset-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+    .preset-chip { font-size: 0.75rem; font-weight: 600; padding: 4px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-main); color: var(--navy); cursor: pointer; }
+
+    /* ================= SPENDEN ================= */
+    .donate-card { background: var(--bg-card); border-radius: 22px; padding: 28px; border: 1px solid var(--border); box-shadow: var(--shadow); max-width: 720px; margin: 0 auto; }
+    .upload-dropzone { border: 2px dashed #94a3b8; border-radius: 16px; padding: 28px 18px; text-align: center; background: var(--bg-main); cursor: pointer; display: block; }
+    .upload-dropzone input[type="file"] { display: none; }
+    .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+    .preview-item { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); aspect-ratio: 1 / 1; }
+    .preview-item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .remove-preview { position: absolute; top: 5px; right: 5px; background: rgba(15,23,42,0.78); color: #fff; border: none; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+
+    .donation-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .donation-card { background: var(--bg-card); border-radius: var(--radius); padding: 20px; border: 1px solid var(--border); display: flex; flex-direction: column; justify-content: space-between; gap: 14px; }
+    .donation-meta { font-size: 0.82rem; color: var(--text-muted); margin-top: 4px; }
+    .donation-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; }
+    .donation-photos img { width: 100%; height: 90px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); cursor: zoom-in; }
+    .btn-delete { padding: 8px 12px; border-radius: 10px; border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); font-weight: 600; font-size: 0.83rem; cursor: pointer; align-self: flex-end; }
+
+    /* ================= MODALS ================= */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(11,37,69,0.65); backdrop-filter: blur(3px); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 200; }
+    .modal-box { background: #fff; width: 100%; max-width: 700px; max-height: 90vh; overflow-y: auto; border-radius: 22px; padding: 28px; }
+    .lightbox-box { background: #0f172a; max-width: 92vw; max-height: 92vh; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+    .lightbox-box img { max-width: 88vw; max-height: 80vh; object-fit: contain; border-radius: 10px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 18px; }
+    .close-btn { background: #f1f5f9; border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 1.1rem; cursor: pointer; }
+    .detail-tabs { display: flex; gap: 8px; border-bottom: 1px solid #e2e8f0; margin-bottom: 18px; overflow-x: auto; }
+    .detail-tab { background: none; border: none; padding: 10px 14px; font-weight: 600; color: var(--text-muted); cursor: pointer; border-bottom: 2px solid transparent; }
+    .detail-tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .detail-content { background: var(--bg-main); padding: 18px; border-radius: 14px; line-height: 1.6; white-space: pre-line; min-height: 150px; }
+
+    /* ================= TUTORIAL OVERLAY ================= */
+    .tour-blocker { position: fixed; z-index: 900; background: transparent; }
+    .tour-blocker.full-dark { inset: 0; background: rgba(11, 37, 69, 0.74); }
+    .tour-spotlight {
+      position: fixed; z-index: 905; border-radius: 16px;
+      box-shadow: 0 0 0 150vmax rgba(11,37,69,0.72), 0 0 0 4px #4ade80, 0 0 24px rgba(74,222,128,0.55);
+      pointer-events: none; transition: top 0.24s ease, left 0.24s ease, width 0.24s ease, height 0.24s ease;
+    }
+    .tour-bubble-wrap { position: fixed; z-index: 920; width: min(390px, calc(100vw - 20px)); display: flex; align-items: flex-end; gap: 8px; transition: top 0.24s ease, left 0.24s ease; }
+    .tour-mascot-slot { width: 78px; height: 88px; flex-shrink: 0; filter: drop-shadow(0 8px 14px rgba(0,0,0,0.28)); animation: mascotBounce 2.2s ease-in-out infinite; }
+    @keyframes mascotBounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+    .tour-bubble { background: #fff; border-radius: 18px; padding: 14px 15px 12px; box-shadow: 0 18px 40px rgba(11,37,69,0.32); border: 2px solid #86efac; flex: 1; }
+    .tour-step-badge { display: inline-block; background: var(--primary-light); color: var(--primary-dark); font-size: 0.7rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; margin-bottom: 5px; text-transform: uppercase; }
+    .tour-bubble h4 { color: var(--navy); font-size: 0.98rem; margin-bottom: 4px; }
+    .tour-bubble p { color: #334155; font-size: 0.86rem; line-height: 1.42; margin-bottom: 11px; }
+    .tour-controls { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tour-skip-btn { background: none; border: none; color: var(--text-muted); font-size: 0.8rem; font-weight: 600; cursor: pointer; }
+    .tour-nav-btns { display: flex; gap: 6px; }
+    .tour-btn { padding: 7px 12px; border-radius: 9px; font-size: 0.82rem; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: #f8fafc; color: var(--navy); }
+    .tour-btn.primary { background: linear-gradient(135deg, var(--navy), var(--accent), var(--primary)); color: #fff; border: none; }
+
+    @media (max-width: 820px) { .profile-layout { grid-template-columns: 1fr; } .profile-preview-card { position: static; } }
+    @media (max-width: 600px) {
+      .hero-banner { padding: 20px; } .hero-banner h2 { font-size: 1.3rem; }
+      .login-card, .donate-card { padding: 24px 18px; }
+      .tour-mascot-slot { width: 58px; height: 66px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= LOGIN BEREICH ================= -->
+  <section id="login-screen" class="login-wrapper">
+    <button type="button" id="mascot-login-btn" class="mascot-trigger-btn login-top-help" onclick="startLoginTour()">
+      <span class="mascot-mini-circle" id="login-btn-mascot"></span>
+      <span>Tutorial starten</span>
+    </button>
+
+    <div class="login-card" id="login-card">
+      <div class="brand-header">
+        <div class="brand-logo-box">
+          <img src="logo.png" alt="3BT1 Logo" class="brand-logo-img"
+               onerror="this.style.display='none'; document.getElementById('login-svg-fallback').classList.remove('hidden');" />
+          <svg id="login-svg-fallback" class="hidden" width="145" height="160" viewBox="0 0 240 260" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="btGradMain" x1="15%" y1="75%" x2="85%" y2="25%">
+                <stop offset="0%" stop-color="#0b2545"/><stop offset="50%" stop-color="#0d9488"/><stop offset="100%" stop-color="#52d12c"/>
+              </linearGradient>
+              <linearGradient id="btGradLeaf" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#0d9488"/><stop offset="100%" stop-color="#65d82f"/>
+              </linearGradient>
+            </defs>
+            <path d="M 58.9 129.8 A 68 68 0 0 1 156.0 42.3" fill="none" stroke="url(#btGradMain)" stroke-width="10"/>
+            <path d="M 181.1 70.2 A 68 68 0 0 1 84.0 157.7" fill="none" stroke="url(#btGradMain)" stroke-width="10"/>
+            <g transform="translate(120, 100) rotate(-42)">
+              <line x1="-73" y1="-15" x2="-73" y2="15" stroke="#0b2545" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="-59" y1="-11" x2="-59" y2="11" stroke="#0d7a7e" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="-17" y1="-17" x2="-17" y2="17" stroke="#0e6e78" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="0" y1="-20" x2="0" y2="20" stroke="#0d9488" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="17" y1="-17" x2="17" y2="17" stroke="#18a876" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="59" y1="-11" x2="59" y2="11" stroke="#36c243" stroke-width="5.5" stroke-linecap="round"/>
+              <line x1="73" y1="-15" x2="73" y2="15" stroke="#52d12c" stroke-width="5.5" stroke-linecap="round"/>
+              <path d="M -82 17 C -68 19, -56 11, -44 0 C -26 -17, -14 -22, 0 -22 C 14 -22, 26 -17, 44 0 C 56 11, 68 19, 82 17" fill="none" stroke="url(#btGradMain)" stroke-width="9" stroke-linecap="round"/>
+              <path d="M -82 -17 C -68 -19, -56 -11, -44 0 C -26 17, -14 22, 0 22 C 14 22, 26 17, 44 0 C 56 -11, 68 -19, 82 -17" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+              <path d="M -82 -17 C -68 -19, -56 -11, -44 0 C -26 17, -14 22, 0 22 C 14 22, 26 17, 44 0 C 56 -11, 68 -19, 82 -17" fill="none" stroke="url(#btGradMain)" stroke-width="9" stroke-linecap="round"/>
+            </g>
+            <path d="M 103 83 C 99 74, 96 67, 94 61" fill="none" stroke="#0d9488" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M 96 68 C 80 65, 72 52, 74 37 C 89 41, 99 52, 97 68 Z" fill="url(#btGradLeaf)"/>
+            <path d="M 98 64 C 98 51, 108 42, 121 41 C 121 54, 112 63, 98 64 Z" fill="url(#btGradLeaf)"/>
+            <line x1="142" y1="127" x2="124" y2="136" stroke="#0d9488" stroke-width="4.2" stroke-linecap="round"/>
+            <line x1="142" y1="127" x2="153" y2="145" stroke="#16a34a" stroke-width="4.2" stroke-linecap="round"/>
+            <line x1="142" y1="127" x2="156" y2="110" stroke="#32be45" stroke-width="4.2" stroke-linecap="round"/>
+            <circle cx="142" cy="127" r="7.5" fill="#16a34a"/><circle cx="124" cy="136" r="5" fill="#0d9488"/>
+            <circle cx="153" cy="145" r="4.8" fill="#32be45"/><circle cx="156" cy="110" r="5.5" fill="#52d12c"/>
+            <text x="120" y="232" text-anchor="middle" font-family="'Segoe UI', Arial, sans-serif" font-weight="800" font-size="56" fill="#0b2545" letter-spacing="6">3BT1</text>
+          </svg>
+        </div>
+        <p>Tests, Zusammenfassungen &amp; Mindmaps</p>
+      </div>
+
+      <div class="role-tabs" id="login-role-tabs">
+        <button type="button" class="role-tab active" id="tab-student" onclick="switchLoginRole('student')">Schüler-Login</button>
+        <button type="button" class="role-tab" id="tab-admin" onclick="switchLoginRole('admin')">Admin-Login</button>
+      </div>
+
+      <div id="login-error" class="error-box-mascot hidden">
+        <div id="login-error-mascot" style="width: 46px; height: 50px; flex-shrink: 0;"></div>
+        <span id="login-error-text"></span>
+      </div>
+
+      <form id="login-form" onsubmit="handleLogin(event)">
+        <div class="form-group" id="email-group">
+          <label for="email-input">Schul- oder Privat-E-Mail</label>
+          <input type="email" id="email-input" placeholder="vorname.nachname@schule.de" required />
+        </div>
+        <div class="form-group" id="password-group">
+          <label for="password-input" id="password-label">Klassen-Passwort</label>
+          <input type="password" id="password-input" placeholder="Passwort eingeben" required />
+        </div>
+        <button type="submit" id="login-submit-btn" class="btn-primary">Anmelden</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= HAUPTLAYOUT (NACH LOGIN) ================= -->
+  <section id="dashboard-screen" class="hidden">
+    <nav class="navbar">
+      <div class="nav-content">
+        <div class="nav-brand">
+          <img src="logo.png" alt="3BT1 Logo" class="nav-logo-img"
+               onerror="this.style.display='none'; document.getElementById('nav-svg-fallback').classList.remove('hidden');" />
+          <svg id="nav-svg-fallback" class="hidden" width="42" height="42" viewBox="25 15 190 170" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="btNavGrad" x1="15%" y1="75%" x2="85%" y2="25%">
+                <stop offset="0%" stop-color="#0b2545"/><stop offset="50%" stop-color="#0d9488"/><stop offset="100%" stop-color="#52d12c"/>
+              </linearGradient>
+            </defs>
+            <path d="M 58.9 129.8 A 68 68 0 0 1 156.0 42.3" fill="none" stroke="url(#btNavGrad)" stroke-width="10"/>
+            <path d="M 181.1 70.2 A 68 68 0 0 1 84.0 157.7" fill="none" stroke="url(#btNavGrad)" stroke-width="10"/>
+            <g transform="translate(120, 100) rotate(-42)">
+              <path d="M -82 17 C -68 19, -56 11, -44 0 C -26 -17, -14 -22, 0 -22 C 14 -22, 26 -17, 44 0 C 56 11, 68 19, 82 17" fill="none" stroke="url(#btNavGrad)" stroke-width="9" stroke-linecap="round"/>
+              <path d="M -82 -17 C -68 -19, -56 -11, -44 0 C -26 17, -14 22, 0 22 C 14 22, 26 17, 44 0 C 56 -11, 68 -19, 82 -17" fill="none" stroke="#ffffff" stroke-width="14" stroke-linecap="round"/>
+              <path d="M -82 -17 C -68 -19, -56 -11, -44 0 C -26 17, -14 22, 0 22 C 14 22, 26 17, 44 0 C 56 -11, 68 -19, 82 -17" fill="none" stroke="url(#btNavGrad)" stroke-width="9" stroke-linecap="round"/>
+            </g>
+            <path d="M 96 68 C 80 65, 72 52, 74 37 C 89 41, 99 52, 97 68 Z" fill="#16a34a"/>
+            <path d="M 98 64 C 98 51, 108 42, 121 41 C 121 54, 112 63, 98 64 Z" fill="#52d12c"/>
+            <circle cx="142" cy="127" r="7.5" fill="#16a34a"/><circle cx="124" cy="136" r="5" fill="#0d9488"/><circle cx="156" cy="110" r="5.5" fill="#52d12c"/>
+          </svg>
+          <span>3BT1 Lernplattform</span>
+        </div>
+
+        <div class="nav-actions">
+          <button type="button" id="mascot-nav-btn" class="mascot-trigger-btn" onclick="startDashboardTour()">
+            <span class="mascot-mini-circle" id="nav-btn-mascot"></span>
+            <span>Tutorial</span>
+          </button>
+
+          <button type="button" class="nav-profile-pill" onclick="switchMainView('profile')" title="Mein Profil & Avatar bearbeiten">
+            <div id="nav-avatar-slot" style="width: 32px; height: 32px;"></div>
+            <span id="nav-username" class="nav-profile-name"></span>
+            <span id="nav-title-slot"></span>
+          </button>
+
+          <button class="btn-small" onclick="logout()">Abmelden</button>
+        </div>
+      </div>
+    </nav>
+
+    <main class="container">
+      <div class="main-tabs">
+        <button class="main-tab-btn active" id="nav-tab-tests" onclick="switchMainView('tests')">📚 Tests &amp; Lernmaterial</button>
+        <button class="main-tab-btn" id="nav-tab-donate" onclick="switchMainView('donate')">📸 Mitschriften spenden</button>
+        <button class="main-tab-btn" id="nav-tab-profile" onclick="switchMainView('profile')">👤 Mein Profil &amp; Avatar</button>
+        <button class="main-tab-btn hidden" id="nav-tab-inbox" onclick="switchMainView('inbox')">
+          📥 Eingegangene Spenden <span id="donation-count" class="count-pill">0</span>
+        </button>
+        <button class="main-tab-btn hidden" id="nav-tab-users" onclick="switchMainView('users')">👑 Benutzer &amp; Titel</button>
+      </div>
+
+      <!-- ANSICHT 1: TESTS -->
+      <section id="view-tests">
+        <div class="hero-banner">
+          <div>
+            <h2>Klassenübersicht 3BT1 🧪</h2>
+            <p>Hier erscheinen alle kommenden Tests inklusive Zusammenfassungen, Übungsaufgaben und Mindmaps für alle Fächer.</p>
+          </div>
+        </div>
+
+        <div class="filters" id="test-filters">
+          <button class="filter-btn active" onclick="filterTests('all', this)">Alle Fächer</button>
+          <button class="filter-btn" onclick="filterTests('anatomie', this)">🫀 Anatomie</button>
+          <button class="filter-btn" onclick="filterTests('biologie', this)">🧬 Biologie</button>
+          <button class="filter-btn" onclick="filterTests('org_chemie', this)">⚗️ Organische Chemie</button>
+          <button class="filter-btn" onclick="filterTests('ana_chemie', this)">🧪 Analytische Chemie</button>
+          <button class="filter-btn" onclick="filterTests('italienisch', this)">🇮🇹 Italienisch</button>
+          <button class="filter-btn" onclick="filterTests('deutsch', this)">📖 Deutsch</button>
+          <button class="filter-btn" onclick="filterTests('geschichte', this)">🏛️ Geschichte</button>
+          <button class="filter-btn" onclick="filterTests('englisch', this)">🇬🇧 Englisch</button>
+          <button class="filter-btn" onclick="filterTests('mathematik', this)">📐 Mathematik</button>
+          <button class="filter-btn" onclick="filterTests('physik', this)">⚡ Physik</button>
+          <button class="filter-btn" onclick="filterTests('religion', this)">🕊️ Religion</button>
+        </div>
+
+        <div id="test-grid" class="test-grid"></div>
+      </section>
+
+      <!-- ANSICHT 2: MITSCHRIFTEN SPENDEN -->
+      <section id="view-donate" class="hidden">
+        <div class="hero-banner">
+          <div>
+            <h2>Mitschriften spenden 📸</h2>
+            <p>Lade Fotos von deinen Hefteinträgen, Arbeitsblättern oder Tafelbildern hoch. Der Admin schaut sie sich an und erstellt daraus Zusammenfassungen für alle!</p>
+          </div>
+        </div>
+
+        <div class="donate-card">
+          <div id="donate-success" class="success-box-mascot hidden">
+            <div id="donate-success-mascot" style="width: 50px; height: 55px; flex-shrink: 0;"></div>
+            <span>Danke für deine Spende! Deine Fotos wurden an den Admin gesendet.</span>
+          </div>
+          <div id="donate-error" class="error-box-mascot hidden">
+            <div id="donate-error-mascot" style="width: 46px; height: 50px; flex-shrink: 0;"></div>
+            <span id="donate-error-text"></span>
+          </div>
+
+          <form onsubmit="submitDonation(event)">
+            <div class="form-group">
+              <label for="donate-subject">Für welches Fach möchtest du spenden?</label>
+              <select id="donate-subject" required>
+                <option value="" disabled selected>Bitte Fach auswählen...</option>
+                <option value="anatomie">🫀 Anatomie</option>
+                <option value="biologie">🧬 Biologie</option>
+                <option value="org_chemie">⚗️ Organische Chemie</option>
+                <option value="ana_chemie">🧪 Analytische Chemie</option>
+                <option value="italienisch">🇮🇹 Italienisch</option>
+                <option value="deutsch">📖 Deutsch</option>
+                <option value="geschichte">🏛️ Geschichte</option>
+                <option value="englisch">🇬🇧 Englisch</option>
+                <option value="mathematik">📐 Mathematik</option>
+                <option value="physik">⚡ Physik</option>
+                <option value="religion">🕊️ Religion</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="donate-note">Thema / Kommentar (optional)</label>
+              <input type="text" id="donate-note" placeholder="z.B. Mitschrift vom Dienstag – Nervensystem, 3 Seiten" />
+            </div>
+            <div class="form-group">
+              <label>Fotos auswählen (du kannst auch mehrere auswählen)</label>
+              <label class="upload-dropzone" for="donate-files">
+                <div style="font-size: 2rem; margin-bottom: 6px;">📷</div>
+                <div style="font-weight: 700; color: var(--navy);">Hier tippen, um Fotos auszuwählen oder aufzunehmen</div>
+                <div style="font-size: 0.83rem; color: var(--text-muted); margin-top: 4px;">JPG, PNG oder Handy-Kamera</div>
+                <input type="file" id="donate-files" accept="image/*" multiple onchange="handleDonationFiles(event)" />
+              </label>
+              <div id="donate-preview-grid" class="preview-grid hidden"></div>
+            </div>
+            <button type="submit" id="donate-submit-btn" class="btn-primary">Fotos an Admin senden</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- ANSICHT 3: MEIN PROFIL & AVATAR -->
+      <section id="view-profile" class="hidden">
+        <div class="hero-banner">
+          <div>
+            <h2>Dein Account &amp; Avatar 👤</h2>
+            <p>Wähle deinen Benutzernamen und stelle dir deinen Charakter mit Outfits, Haaren, Augen und Mund zusammen!</p>
+          </div>
+        </div>
+
+        <div class="profile-layout">
+          <div class="profile-preview-card">
+            <div class="preview-avatar-box" id="profile-avatar-preview"></div>
+            <h3 id="profile-preview-name" style="color: var(--navy); font-size: 1.25rem; margin-bottom: 6px;"></h3>
+            <div id="profile-preview-title" style="margin-bottom: 8px;"></div>
+            <small id="profile-preview-email" style="color: var(--text-muted); display: block;"></small>
+          </div>
+
+          <div class="profile-editor-card">
+            <div id="profile-save-msg" class="success-box-mascot hidden">
+              <div id="profile-save-mascot" style="width: 46px; height: 50px; flex-shrink: 0;"></div>
+              <span>Profil &amp; Charakter gespeichert!</span>
+            </div>
+
+            <div class="form-group" id="profile-username-group">
+              <label for="profile-username-input">Dein Benutzername</label>
+              <input type="text" id="profile-username-input" maxlength="24" placeholder="z.B. BioGenie99" oninput="liveUpdateProfileName()" />
+            </div>
+
+            <div id="avatar-editor-controls">
+              <label style="display:block; font-size:0.85rem; font-weight:600; color:var(--navy); margin-bottom:8px;">Charakter personalisieren</label>
+              <div class="editor-cat-tabs">
+                <button type="button" class="editor-cat-btn active" onclick="switchAvatarCategory('outfit', this)">👕 Outfit</button>
+                <button type="button" class="editor-cat-btn" onclick="switchAvatarCategory('hair', this)">💇 Haare</button>
+                <button type="button" class="editor-cat-btn" onclick="switchAvatarCategory('eyes', this)">👀 Augen</button>
+                <button type="button" class="editor-cat-btn" onclick="switchAvatarCategory('mouth', this)">👄 Mund</button>
+              </div>
+              <div id="avatar-part-grid" class="part-grid"></div>
+            </div>
+
+            <button type="button" id="profile-save-btn" class="btn-primary" onclick="saveCurrentProfile()">Profil &amp; Charakter speichern</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ANSICHT 4: ADMIN SPENDEN-EINGANG -->
+      <section id="view-inbox" class="hidden">
+        <div class="hero-banner">
+          <div>
+            <h2>Eingegangene Spenden 📥</h2>
+            <p>Hier siehst du alle Fotos von Mitschriften, die deine Klasse hochgeladen hat. Tippe auf ein Foto, um es zu vergrößern.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <button class="filter-btn active" onclick="filterDonations('all', this)">Alle Fächer</button>
+          <button class="filter-btn" onclick="filterDonations('anatomie', this)">🫀 Anatomie</button>
+          <button class="filter-btn" onclick="filterDonations('biologie', this)">🧬 Biologie</button>
+          <button class="filter-btn" onclick="filterDonations('org_chemie', this)">⚗️ Organische Chemie</button>
+          <button class="filter-btn" onclick="filterDonations('ana_chemie', this)">🧪 Analytische Chemie</button>
+          <button class="filter-btn" onclick="filterDonations('italienisch', this)">🇮🇹 Italienisch</button>
+          <button class="filter-btn" onclick="filterDonations('deutsch', this)">📖 Deutsch</button>
+          <button class="filter-btn" onclick="filterDonations('geschichte', this)">🏛️ Geschichte</button>
+          <button class="filter-btn" onclick="filterDonations('englisch', this)">🇬🇧 Englisch</button>
+          <button class="filter-btn" onclick="filterDonations('mathematik', this)">📐 Mathematik</button>
+          <button class="filter-btn" onclick="filterDonations('physik', this)">⚡ Physik</button>
+          <button class="filter-btn" onclick="filterDonations('religion', this)">🕊️ Religion</button>
+        </div>
+        <div id="donation-list" class="donation-list"></div>
+      </section>
+
+      <!-- ANSICHT 5: ADMIN BENUTZER & TITEL -->
+      <section id="view-users" class="hidden">
+        <div class="hero-banner">
+          <div>
+            <h2>Klassen-Accounts &amp; Spielertitel 👑</h2>
+            <p>Hier kannst du als Admin alle Benutzernamen ändern und krasse leuchtende Spielertitel vergeben!</p>
+          </div>
+        </div>
+        <div id="users-admin-grid" class="user-admin-grid"></div>
+      </section>
+    </main>
+  </section>
+
+  <!-- ================= MODALS ================= -->
+  <div id="detail-modal" class="modal-overlay hidden" onclick="closeModalOnBackdrop(event, 'detail-modal')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <div>
+          <span id="modal-subject" class="subject-tag"></span>
+          <h2 id="modal-title" style="margin-top: 8px; color: var(--navy);"></h2>
+          <small id="modal-date" style="color: var(--text-muted);"></small>
+        </div>
+        <button class="close-btn" onclick="closeModal('detail-modal')">✕</button>
+      </div>
+      <div class="detail-tabs">
+        <button class="detail-tab active" onclick="switchDetailTab('summary', this)">📝 Zusammenfassung</button>
+        <button class="detail-tab" onclick="switchDetailTab('tasks', this)">✏️ Aufgaben</button>
+        <button class="detail-tab" onclick="switchDetailTab('mindmap', this)">🧠 Mindmap</button>
+      </div>
+      <div id="modal-content" class="detail-content"></div>
+    </div>
+  </div>
+
+  <div id="lightbox-modal" class="modal-overlay hidden" onclick="closeModalOnBackdrop(event, 'lightbox-modal')">
+    <div class="lightbox-box">
+      <button class="close-btn" onclick="closeModal('lightbox-modal')">✕</button>
+      <img id="lightbox-img" src="" alt="Mitschriften-Vorschau" />
+    </div>
+  </div>
+
+  <!-- ================= TUTORIAL OVERLAY ================= -->
+  <div id="tour-block-top" class="tour-blocker hidden"></div>
+  <div id="tour-block-bottom" class="tour-blocker hidden"></div>
+  <div id="tour-block-left" class="tour-blocker hidden"></div>
+  <div id="tour-block-right" class="tour-blocker hidden"></div>
+
+  <div id="tour-spotlight" class="tour-spotlight hidden"></div>
+  <div id="tour-bubble-wrap" class="tour-bubble-wrap hidden">
+    <div id="tour-mascot-slot" class="tour-mascot-slot"></div>
+    <div class="tour-bubble">
+      <span id="tour-step-badge" class="tour-step-badge">Schritt 1</span>
+      <h4 id="tour-title">Willkommen!</h4>
+      <p id="tour-text"></p>
+      <div class="tour-controls">
+        <button type="button" id="tour-skip-btn" class="tour-skip-btn" onclick="endTour(true)">Überspringen</button>
+        <div class="tour-nav-btns">
+          <button type="button" id="tour-prev-btn" class="tour-btn" onclick="prevTourStep()">← Zurück</button>
+          <button type="button" id="tour-next-btn" class="tour-btn primary" onclick="nextTourStep()">Weiter →</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STUDENT_PW = "3BT1-Lernen";
+    const ADMIN_PW = "erculeaprole+1";
+    const DONATIONS_KEY = "3bt1_donations";
+    const ACCOUNTS_KEY = "3bt1_accounts";
+    const TOUR_LOGIN_KEY = "3bt1_tour_login_done";
+    const TOUR_DASH_KEY = "3bt1_tour_dash_done";
+
+    let currentLoginRole = "student";
+    let currentFilter = "all";
+    let currentDonationFilter = "all";
+    let activeTest = null;
+    let pendingImages = [];
+    let mascotUidCounter = 0;
+
+    let currentEditorCategory = "outfit";
+    let draftAvatar = { outfit: "white_tee", hair: "none", eyes: "normal", mouth: "neutral" };
+
+    let isTourActive = false;
+    let tourType = "login";
+    let tourSteps = [];
+    let tourIndex = 0;
+    let tourScrollTimer = null;
+
+    const SUBJECT_META = {
+      anatomie:    { label: "Anatomie", cls: "tag-anatomie" },
+      biologie:    { label: "Biologie", cls: "tag-biologie" },
+      org_chemie:  { label: "Organische Chemie", cls: "tag-org_chemie" },
+      ana_chemie:  { label: "Analytische Chemie", cls: "tag-ana_chemie" },
+      italienisch: { label: "Italienisch", cls: "tag-italienisch" },
+      deutsch:     { label: "Deutsch", cls: "tag-deutsch" },
+      geschichte:  { label: "Geschichte", cls: "tag-geschichte" },
+      englisch:    { label: "Englisch", cls: "tag-englisch" },
+      mathematik:  { label: "Mathematik", cls: "tag-mathematik" },
+      physik:      { label: "Physik", cls: "tag-physik" },
+      religion:    { label: "Religion", cls: "tag-religion" }
+    };
+
+    const TESTS = [];
+
+    function esc(str) {
+      return String(str || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function safeJsonGet(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch {
+        return fallback;
+      }
+    }
+
+    function getSession() {
+      const s = safeJsonGet("3bt1_session", null);
+      if (!s) return null;
+      const uid = s.userId || s.user;
+      if (!uid) return null;
+      if (!s.userId) {
+        s.userId = uid;
+        localStorage.setItem("3bt1_session", JSON.stringify(s));
+      }
+      return s;
+    }
+
+    // ================= AVATAR-ACCESSOIRES =================
+    const AVATAR_PARTS = {
+      outfit: [
+        { id: "white_tee",      label: "Weißes Shirt",     file: "avatar/outfit_white_tee.png" },
+        { id: "striped",        label: "Streifen-Shirt",   file: "avatar/outfit_striped.png" },
+        { id: "red_blazer",     label: "Roter Blazer",     file: "avatar/outfit_red_blazer.png" },
+        { id: "black_vneck",    label: "Schwarzes V-Neck", file: "avatar/outfit_black_vneck.png" },
+        { id: "blue_shirt",     label: "Blaues Hemd",      file: "avatar/outfit_blue_shirt.png" },
+        { id: "cardigan",       label: "Strickjacke",      file: "avatar/outfit_cardigan.png" },
+        { id: "green_top",      label: "Grünes Top",       file: "avatar/outfit_green_top.png" },
+        { id: "leather_jacket", label: "Lederjacke",       file: "avatar/outfit_leather_jacket.png" },
+        { id: "denim_jacket",   label: "Jeansjacke",       file: "avatar/outfit_denim_jacket.png" },
+        { id: "white_shirt",    label: "Weißes Hemd",      file: "avatar/outfit_white_shirt.png" },
+        { id: "yellow_top",     label: "Gelbes Top",       file: "avatar/outfit_yellow_top.png" },
+        { id: "gray_zip",       label: "Graue Zip-Jacke",  file: "avatar/outfit_gray_zip.png" }
+      ],
+      hair: [
+        { id: "none",           label: "Keine Haare",      file: "" },
+        { id: "blonde_wavy",    label: "Blonde Wellen",    file: "avatar/hair_blonde_wavy.png" },
+        { id: "brown_undercut", label: "Undercut",         file: "avatar/hair_brown_undercut.png" },
+        { id: "brown_buns",     label: "Space Buns",       file: "avatar/hair_brown_buns.png" },
+        { id: "brown_long",     label: "Lange Haare",      file: "avatar/hair_brown_long.png" },
+        { id: "brown_braid",    label: "Seitenzopf",       file: "avatar/hair_brown_braid.png" },
+        { id: "brown_messybun", label: "Messy Bun",        file: "avatar/hair_brown_messybun.png" },
+        { id: "brown_lowbun",   label: "Tiefer Dutt",      file: "avatar/hair_brown_lowbun.png" },
+        { id: "brown_bob",      label: "Bob mit Pony",     file: "avatar/hair_brown_bob.png" },
+        { id: "brown_short",    label: "Kurze Haare",      file: "avatar/hair_brown_short.png" },
+        { id: "afro",           label: "Afro",             file: "avatar/hair_afro.png" },
+        { id: "ponytail",       label: "Pferdeschwanz",    file: "avatar/hair_ponytail.png" },
+        { id: "mohawk",         label: "Bunter Irokese",   file: "avatar/hair_mohawk.png" }
+      ],
+      eyes: [
+        { id: "normal",      label: "Normal",         file: "avatar/eyes_normal.png" },
+        { id: "sparkle",     label: "Glitzeraugen",   file: "avatar/eyes_sparkle.png" },
+        { id: "starry",      label: "Sternchen",      file: "avatar/eyes_starry.png" },
+        { id: "wink",        label: "Zwinkern",       file: "avatar/eyes_wink.png" },
+        { id: "happy_arch",  label: "Fröhlich",       file: "avatar/eyes_happy.png" },
+        { id: "sideeye",     label: "Seitenblick",    file: "avatar/eyes_sideeye.png" },
+        { id: "skeptic",     label: "Skeptisch",      file: "avatar/eyes_skeptic.png" },
+        { id: "eyeroll",     label: "Augenverdrehen", file: "avatar/eyes_eyeroll.png" },
+        { id: "tired",       label: "Müde",           file: "avatar/eyes_tired.png" },
+        { id: "spiral",      label: "Hypno-Spirale",  file: "avatar/eyes_spiral.png" },
+        { id: "shocked",     label: "Schockiert",     file: "avatar/eyes_shocked.png" },
+        { id: "angry",       label: "Wütend",         file: "avatar/eyes_angry.png" }
+      ],
+      mouth: [
+        { id: "neutral",     label: "Neutral",        file: "avatar/mouth_neutral.png" },
+        { id: "smile_open",  label: "Breit Lachen",   file: "avatar/mouth_smile.png" },
+        { id: "smirk",       label: "Grinsen",        file: "avatar/mouth_smirk.png" },
+        { id: "cheeky",      label: "Zunge raus",     file: "avatar/mouth_cheeky.png" },
+        { id: "pout",        label: "Schmollmund",    file: "avatar/mouth_pout.png" },
+        { id: "wow",         label: "Erstaunt (O)",   file: "avatar/mouth_wow.png" },
+        { id: "whistle",     label: "Pfeifen ♪",      file: "avatar/mouth_whistle.png" },
+        { id: "nervous",     label: "Lippenbiss",     file: "avatar/mouth_nervous.png" },
+        { id: "sad",         label: "Traurig",        file: "avatar/mouth_sad.png" },
+        { id: "angry_teeth", label: "Zähne zeigen",   file: "avatar/mouth_angry_teeth.png" },
+        { id: "wavy",        label: "Skeptisch",      file: "avatar/mouth_wavy.png" },
+        { id: "flat",        label: "Gelangweilt",    file: "avatar/mouth_flat.png" }
+      ]
+    };
+
+    const GLOW_STYLES = [
+      { id: "",            label: "Kein Leuchteffekt" },
+      { id: "glow-cyber",  label: "⚡ Cyber-Neon (Türkis-Grün)" },
+      { id: "glow-gold",   label: "🔥 Phönix-Gold (Gold-Rot)" },
+      { id: "glow-holo",   label: "🌌 Galaxie-Holo (Regenbogen)" },
+      { id: "glow-plasma", label: "🧪 BioTech-Plasma (Neon-Grün)" },
+      { id: "glow-vip",    label: "💎 Rubin-VIP (Pink-Violett)" }
+    ];
+
+    function buildAvatarBaseSvg() {
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg"><path d="M 38 178 C 40 148, 70 140, 84 134 L 84 116 L 116 116 L 116 134 C 130 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#f0c09c"/><path d="M 84 118 Q 100 130 116 118 L 116 127 Q 100 137 84 127 Z" fill="#e1a881"/><circle cx="58" cy="84" r="9.5" fill="#eab38c"/><circle cx="142" cy="84" r="9.5" fill="#eab38c"/><ellipse cx="100" cy="76" rx="41" ry="48" fill="#f2c4a2"/><path d="M 97 91 Q 100 94 103 91" fill="none" stroke="#d99a74" stroke-width="2" stroke-linecap="round"/></svg>`;
+    }
+
+    function buildOutfitSvg(id) {
+      const m = {
+        white_tee: `<path d="M 38 178 C 40 148, 68 140, 80 134 Q 100 145 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>`,
+        striped: `<path d="M 38 178 C 40 148, 68 140, 80 134 Q 100 144 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#1e293b"/><path d="M 46 154 H 154 M 42 165 H 158 M 40 175 H 160" stroke="#ffffff" stroke-width="4.5"/>`,
+        red_blazer: `<path d="M 38 178 C 40 148, 68 140, 82 134 L 100 165 L 118 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#dc2626"/><polygon points="82,134 100,165 118,134 100,145" fill="#ffffff"/>`,
+        black_vneck: `<path d="M 38 178 C 40 148, 68 140, 80 134 L 100 156 L 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#27272a"/>`,
+        blue_shirt: `<path d="M 38 178 C 40 148, 68 140, 82 134 L 100 158 L 118 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#2563eb" stroke="#1e40af" stroke-width="1.5"/>`,
+        cardigan: `<path d="M 38 178 C 40 148, 68 140, 80 134 L 84 182 L 116 182 L 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#d6bea0"/><polygon points="80,136 120,136 114,182 86,182" fill="#ffffff"/>`,
+        green_top: `<path d="M 38 178 C 40 148, 68 140, 76 135 Q 100 156 124 135 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#0d9488"/>`,
+        leather_jacket: `<path d="M 38 178 C 40 148, 68 140, 80 134 L 86 183 L 114 183 L 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#18181b"/><polygon points="82,135 118,135 112,183 88,183" fill="#ffffff"/>`,
+        denim_jacket: `<path d="M 38 178 C 40 148, 68 140, 80 134 L 86 183 L 114 183 L 120 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#4f7ba3"/><polygon points="82,135 118,135 112,183 88,183" fill="#ffffff"/>`,
+        white_shirt: `<path d="M 38 178 C 40 148, 68 140, 82 134 L 100 158 L 118 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>`,
+        yellow_top: `<rect x="64" y="150" width="72" height="32" rx="4" fill="#fde047"/><line x1="70" y1="138" x2="70" y2="154" stroke="#facc15" stroke-width="4"/><line x1="130" y1="138" x2="130" y2="154" stroke="#facc15" stroke-width="4"/>`,
+        gray_zip: `<path d="M 38 178 C 40 148, 68 140, 82 134 L 100 150 L 118 134 C 132 140, 160 148, 162 178 Q 100 190 38 178 Z" fill="#9ca3af"/><line x1="100" y1="150" x2="100" y2="184" stroke="#4b5563" stroke-width="2.5"/>`
+      };
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${m[id] || m.white_tee}</svg>`;
+    }
+
+    function buildHairSvg(id) {
+      if (!id || id === "none") return "";
+      const m = {
+        blonde_wavy: `<path d="M 55 56 C 42 75, 42 125, 48 152 C 56 140, 61 118, 60 80 C 66 56, 86 48, 100 46 C 114 48, 134 56, 140 80 C 139 118, 144 140, 152 152 C 158 125, 158 75, 145 56 C 134 30, 114 23, 100 26 C 86 23, 66 30, 55 56 Z" fill="#d4ab6a"/>`,
+        brown_undercut: `<path d="M 58 68 C 56 40, 74 20, 104 20 C 128 20, 146 38, 154 62 C 136 60, 128 66, 116 56 C 102 44, 72 48, 58 68 Z" fill="#4a3126"/>`,
+        brown_buns: `<circle cx="58" cy="36" r="18" fill="#4a3126"/><circle cx="142" cy="36" r="18" fill="#4a3126"/><path d="M 58 72 C 56 44, 76 28, 100 28 C 124 28, 144 44, 142 72 C 130 52, 114 44, 100 40 C 86 44, 70 52, 58 72 Z" fill="#4a3126"/>`,
+        brown_long: `<path d="M 54 74 C 52 38, 72 22, 100 22 C 128 22, 148 38, 146 74 L 148 152 L 128 156 L 136 66 C 122 50, 108 44, 100 38 C 92 44, 78 50, 64 66 L 72 156 L 52 152 Z" fill="#523528"/>`,
+        brown_braid: `<path d="M 57 74 C 54 40, 72 23, 100 23 C 128 23, 144 42, 142 74 C 128 50, 112 44, 100 40 C 88 44, 72 50, 57 74 Z" fill="#523528"/><ellipse cx="66" cy="120" rx="11" ry="15" fill="#523528"/><ellipse cx="69" cy="144" rx="10" ry="14" fill="#523528"/><path d="M 60 158 Q 69 175 76 160 Z" fill="#523528"/>`,
+        brown_messybun: `<circle cx="100" cy="22" r="18" fill="#6b4431"/><path d="M 58 72 C 56 42, 74 28, 100 28 C 126 28, 144 42, 142 72 C 128 50, 112 44, 100 38 C 88 44, 72 50, 58 72 Z" fill="#6b4431"/>`,
+        brown_lowbun: `<circle cx="62" cy="108" r="16" fill="#4e3226"/><circle cx="138" cy="108" r="16" fill="#4e3226"/><path d="M 58 68 C 56 40, 74 24, 100 24 C 126 24, 144 40, 142 68 C 126 52, 112 44, 100 38 C 88 44, 74 52, 58 68 Z" fill="#4e3226"/>`,
+        brown_bob: `<path d="M 52 120 C 52 50, 68 24, 100 24 C 132 24, 148 50, 148 120 L 134 126 L 134 62 H 66 L 66 126 Z" fill="#452c22"/>`,
+        brown_short: `<path d="M 58 72 C 56 38, 72 24, 100 24 C 128 24, 144 38, 142 72 C 130 52, 114 48, 100 46 C 86 48, 70 52, 58 72 Z" fill="#4f3327"/>`,
+        afro: `<circle cx="100" cy="70" r="64" fill="#3a2821"/><ellipse cx="100" cy="82" rx="40" ry="42" fill="#f2c4a2"/><path d="M 97 91 Q 100 94 103 91" fill="none" stroke="#d99a74" stroke-width="2" stroke-linecap="round"/>`,
+        ponytail: `<path d="M 110 26 C 145 15, 165 55, 152 128 C 142 135, 134 120, 134 86 C 132 52, 116 36, 110 26 Z" fill="#4b3024"/><path d="M 59 72 C 58 42, 75 26, 100 26 C 125 26, 142 42, 141 72 C 128 48, 114 44, 100 44 C 86 44, 72 48, 59 72 Z" fill="#4b3024"/>`,
+        mohawk: `<polygon points="100,4 82,36 100,58 118,36" fill="#0f172a"/><polygon points="100,12 88,36 100,50 112,36" fill="#38bdf8"/><polygon points="100,18 93,34 100,44 107,34" fill="#c026d3"/>`
+      };
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${m[id] || ""}</svg>`;
+    }
+
+    function buildEyesSvg(id) {
+      const m = {
+        normal: `<path d="M 67 66 Q 76 62 85 65 M 115 65 Q 124 62 133 66" fill="none" stroke="#6b4431" stroke-width="3" stroke-linecap="round"/><ellipse cx="76" cy="76" rx="9" ry="7" fill="#fff"/><ellipse cx="124" cy="76" rx="9" ry="7" fill="#fff"/><circle cx="76" cy="76" r="5" fill="#2e1d16"/><circle cx="124" cy="76" r="5" fill="#2e1d16"/><circle cx="74" cy="74" r="1.8" fill="#fff"/><circle cx="122" cy="74" r="1.8" fill="#fff"/>`,
+        sparkle: `<path d="M 66 64 Q 76 59 86 64 M 114 64 Q 124 59 134 64" fill="none" stroke="#6b4431" stroke-width="2.5" stroke-linecap="round"/><circle cx="76" cy="76" r="10.5" fill="#2e1d16"/><circle cx="124" cy="76" r="10.5" fill="#2e1d16"/><circle cx="73" cy="72" r="3.5" fill="#fff"/><circle cx="121" cy="72" r="3.5" fill="#fff"/><polygon points="80,74 82,78 86,79 82,80 80,84 78,80 74,79 78,78" fill="#fff"/><polygon points="128,74 130,78 134,79 130,80 128,84 126,80 122,79 126,78" fill="#fff"/>`,
+        starry: `<path d="M 67 62 Q 76 57 85 62 M 115 62 Q 124 57 133 62" fill="none" stroke="#6b4431" stroke-width="2.5" stroke-linecap="round"/><circle cx="76" cy="76" r="10" fill="#452719"/><circle cx="124" cy="76" r="10" fill="#452719"/><polygon points="76,68 78.5,73.5 84,76 78.5,78.5 76,84 73.5,78.5 68,76 73.5,73.5" fill="#fde047"/><polygon points="124,68 126.5,73.5 132,76 126.5,78.5 124,84 121.5,78.5 116,76 121.5,73.5" fill="#fde047"/>`,
+        wink: `<path d="M 66 65 Q 76 61 86 64 M 114 64 Q 124 61 134 66" fill="none" stroke="#6b4431" stroke-width="2.6" stroke-linecap="round"/><circle cx="76" cy="76" r="8.5" fill="#fff"/><circle cx="76" cy="76" r="5.5" fill="#3a2319"/><circle cx="74" cy="74" r="2" fill="#fff"/><path d="M 114 78 Q 124 70 134 78" fill="none" stroke="#3a2319" stroke-width="3.2" stroke-linecap="round"/>`,
+        happy_arch: `<path d="M 66 65 Q 76 60 85 64 M 115 64 Q 124 60 134 65" fill="none" stroke="#5b3929" stroke-width="2.6" stroke-linecap="round"/><path d="M 66 78 Q 76 68 86 78 M 114 78 Q 124 68 134 78" fill="none" stroke="#3a2319" stroke-width="3.5" stroke-linecap="round"/>`,
+        sideeye: `<path d="M 65 65 L 87 69 M 114 66 Q 125 58 136 63" fill="none" stroke="#5b3929" stroke-width="3" stroke-linecap="round"/><ellipse cx="76" cy="77" rx="10" ry="5.5" fill="#fff"/><ellipse cx="124" cy="77" rx="10" ry="6.5" fill="#fff"/><circle cx="81" cy="77" r="4" fill="#2e1d16"/><circle cx="129" cy="77" r="4.5" fill="#2e1d16"/>`,
+        skeptic: `<path d="M 65 63 Q 76 59 87 65 M 114 66 L 135 61" fill="none" stroke="#5b3929" stroke-width="3" stroke-linecap="round"/><ellipse cx="76" cy="76" rx="10" ry="6.5" fill="#fff"/><ellipse cx="124" cy="76" rx="10" ry="5.5" fill="#fff"/><circle cx="79" cy="76" r="4.5" fill="#2e1d16"/><circle cx="127" cy="76" r="4.2" fill="#2e1d16"/>`,
+        eyeroll: `<path d="M 66 65 Q 76 61 86 64 M 114 64 Q 124 61 134 65" fill="none" stroke="#5b3929" stroke-width="2.6" stroke-linecap="round"/><circle cx="76" cy="75" r="9.5" fill="#fff" stroke="#5b3929" stroke-width="1.5"/><circle cx="124" cy="75" r="9.5" fill="#fff" stroke="#5b3929" stroke-width="1.5"/><circle cx="76" cy="70" r="4.5" fill="#2e1d16"/><circle cx="124" cy="70" r="4.5" fill="#2e1d16"/>`,
+        tired: `<path d="M 65 65 Q 76 63 85 66 M 115 66 Q 124 63 135 65" fill="none" stroke="#6b4431" stroke-width="2.4" stroke-linecap="round"/><ellipse cx="76" cy="77" rx="10" ry="6" fill="#fff"/><ellipse cx="124" cy="77" rx="10" ry="6" fill="#fff"/><circle cx="76" cy="78" r="4.5" fill="#2e1d16"/><circle cx="124" cy="78" r="4.5" fill="#2e1d16"/><path d="M 66 74 H 86 M 114 74 H 134" stroke="#d8a27c" stroke-width="4.5" stroke-linecap="round"/>`,
+        spiral: `<circle cx="76" cy="76" r="10.5" fill="none" stroke="#452719" stroke-width="2.4"/><circle cx="76" cy="76" r="6" fill="none" stroke="#452719" stroke-width="2.2"/><circle cx="76" cy="76" r="2" fill="#452719"/><circle cx="124" cy="76" r="10.5" fill="none" stroke="#452719" stroke-width="2.4"/><circle cx="124" cy="76" r="6" fill="none" stroke="#452719" stroke-width="2.2"/><circle cx="124" cy="76" r="2" fill="#452719"/>`,
+        shocked: `<path d="M 66 56 Q 76 50 86 56 M 114 56 Q 124 50 134 56" fill="none" stroke="#452719" stroke-width="3" stroke-linecap="round"/><circle cx="76" cy="74" r="11.5" fill="#fff" stroke="#452719" stroke-width="1.8"/><circle cx="124" cy="74" r="11.5" fill="#fff" stroke="#452719" stroke-width="1.8"/><circle cx="76" cy="74" r="3.5" fill="#2e1d16"/><circle cx="124" cy="74" r="3.5" fill="#2e1d16"/>`,
+        angry: `<path d="M 64 62 L 88 73 M 136 62 L 112 73" fill="none" stroke="#452719" stroke-width="3.5" stroke-linecap="round"/><circle cx="78" cy="77" r="4.8" fill="#2e1d16"/><circle cx="122" cy="77" r="4.8" fill="#2e1d16"/>`
+      };
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${m[id] || m.normal}</svg>`;
+    }
+
+    function buildMouthSvg(id) {
+      const m = {
+        neutral: `<path d="M 90 105 Q 100 106 110 105" fill="none" stroke="#a66c53" stroke-width="2.4" stroke-linecap="round"/>`,
+        smile_open: `<path d="M 81 100 Q 100 120 119 100 Z" fill="#5b2c25"/><path d="M 85 101 Q 100 105 115 101 L 112 105 Q 100 108 88 105 Z" fill="#fff"/><path d="M 91 111 Q 100 107 109 111 Q 100 116 91 111 Z" fill="#f472b6"/>`,
+        smirk: `<path d="M 88 107 Q 104 107 113 99" fill="none" stroke="#4a281d" stroke-width="2.6" stroke-linecap="round"/>`,
+        cheeky: `<path d="M 84 102 Q 100 112 116 102" fill="none" stroke="#4a281d" stroke-width="2.5" stroke-linecap="round"/><path d="M 100 107 Q 101 119 108 119 Q 114 118 112 105 Z" fill="#fb7185"/>`,
+        pout: `<path d="M 93 105 Q 100 101 107 105 Q 100 111 93 105 Z" fill="#e58e76"/>`,
+        wow: `<ellipse cx="100" cy="107" rx="7" ry="9" fill="#5b2c25"/><ellipse cx="100" cy="112" rx="4.5" ry="3" fill="#e58e76"/>`,
+        whistle: `<ellipse cx="100" cy="106" rx="4.5" ry="5.5" fill="#e58e76" stroke="#a66c53" stroke-width="1.6"/><ellipse cx="100" cy="106" rx="2.2" ry="2.8" fill="#5b2c25"/><text x="114" y="100" font-size="13" fill="#a66c53">♪</text>`,
+        nervous: `<path d="M 86 107 Q 100 101 114 106 Q 112 113 98 111 Z" fill="#fff" stroke="#4a281d" stroke-width="2"/>`,
+        sad: `<path d="M 90 110 Q 100 101 110 110" fill="none" stroke="#4a281d" stroke-width="2.6" stroke-linecap="round"/>`,
+        angry_teeth: `<rect x="84" y="101" width="32" height="11" rx="5" fill="#fff" stroke="#4a281d" stroke-width="2"/><line x1="84" y1="106.5" x2="116" y2="106.5" stroke="#cbd5e1" stroke-width="1.2"/><line x1="94" y1="101" x2="94" y2="112" stroke="#cbd5e1" stroke-width="1.2"/><line x1="106" y1="101" x2="106" y2="112" stroke="#cbd5e1" stroke-width="1.2"/>`,
+        wavy: `<path d="M 85 107 Q 92 103 98 107 T 115 105" fill="none" stroke="#4a281d" stroke-width="2.5" stroke-linecap="round"/>`,
+        flat: `<path d="M 91 106 L 109 104" fill="none" stroke="#4a281d" stroke-width="2.5" stroke-linecap="round"/>`
+      };
+      return `<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">${m[id] || m.neutral}</svg>`;
+    }
+
+    function createAvatarLayerHtml(filePath, fallbackSvg) {
+      if (!filePath) return `<div class="avatar-layer">${fallbackSvg}</div>`;
+      return `<div class="avatar-layer"><img src="${filePath}" alt="" onerror="this.parentElement.innerHTML = decodeURIComponent(this.dataset.svg);" data-svg="${encodeURIComponent(fallbackSvg)}" /></div>`;
+    }
+
+    function renderAvatarStage(containerId, avatar, isSquare = false) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      const av = { outfit: "white_tee", hair: "none", eyes: "normal", mouth: "neutral", ...(avatar || {}) };
+      const outfitObj = AVATAR_PARTS.outfit.find(x => x.id === av.outfit) || AVATAR_PARTS.outfit[0];
+      const hairObj   = AVATAR_PARTS.hair.find(x => x.id === av.hair)     || AVATAR_PARTS.hair[0];
+      const eyesObj   = AVATAR_PARTS.eyes.find(x => x.id === av.eyes)     || AVATAR_PARTS.eyes[0];
+      const mouthObj  = AVATAR_PARTS.mouth.find(x => x.id === av.mouth)   || AVATAR_PARTS.mouth[0];
+
+      el.innerHTML = `
+        <div class="avatar-stage ${isSquare ? "square" : ""}">
+          ${createAvatarLayerHtml("avatar/base.png", buildAvatarBaseSvg())}
+          ${createAvatarLayerHtml(outfitObj.file, buildOutfitSvg(outfitObj.id))}
+          ${createAvatarLayerHtml(eyesObj.file, buildEyesSvg(eyesObj.id))}
+          ${createAvatarLayerHtml(mouthObj.file, buildMouthSvg(mouthObj.id))}
+          ${hairObj.id !== "none" ? createAvatarLayerHtml(hairObj.file, buildHairSvg(hairObj.id)) : ""}
+        </div>
+      `;
+    }
+
+    // ================= MASKOTTCHEN =================
+    const MASCOT_FILES = {
+      happy: "mascot-happy.png", neutral: "mascot-neutral.png", thinking: "mascot-think.png",
+      worried: "mascot-worried.png", angry: "mascot-angry.png", excited: "mascot-excited.png", shy: "mascot-shy.png"
+    };
+
+    function buildMascotSvg(mood) {
+      const uid = ++mascotUidCounter;
+      const headGradId = "mHeadGrad_" + uid;
+      const blush = mood === "angry" ? "#fca5a5" : "#fda4af";
+      let brows = `<path d="M 41 44 Q 46 41 51 43 M 69 43 Q 74 41 79 44" fill="none" stroke="#16354d" stroke-width="2" stroke-linecap="round"/>`;
+      let mouth = `<path d="M 54 63 Q 60 67 66 63" fill="none" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+      let extras = "";
+      let arms = `<path d="M 38 78 Q 28 88 29 98 Q 33 102 38 97 M 82 78 Q 92 88 91 98 Q 87 102 82 97" fill="#76d3b1" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+
+      if (mood === "happy") mouth = `<path d="M 52 62 Q 60 70 68 62 Z" fill="#ffffff" stroke="#16354d" stroke-width="2"/>`;
+      else if (mood === "thinking") {
+        brows = `<path d="M 41 44 Q 46 40 51 44 M 69 41 Q 74 39 79 42" fill="none" stroke="#16354d" stroke-width="2" stroke-linecap="round"/>`;
+        arms = `<path d="M 38 79 Q 31 87 49 71" fill="none" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/><circle cx="53" cy="70" r="5" fill="#76d3b1" stroke="#16354d" stroke-width="2"/><path d="M 82 79 Q 91 88 87 96" fill="none" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+      } else if (mood === "worried") {
+        brows = `<path d="M 40 46 Q 46 45 50 41 M 70 41 Q 74 45 80 46" fill="none" stroke="#16354d" stroke-width="2" stroke-linecap="round"/>`;
+        mouth = `<path d="M 53 64 Q 56 61 60 63 Q 64 61 67 64 Q 63 68 57 68 Z" fill="#fff" stroke="#16354d" stroke-width="1.8"/>`;
+        extras = `<path d="M 82 35 Q 86 41 82 44 Q 78 41 82 35 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/>`;
+      } else if (mood === "angry") {
+        brows = `<path d="M 40 42 L 52 47 M 80 42 L 68 47" fill="none" stroke="#16354d" stroke-width="2.6" stroke-linecap="round"/>`;
+        mouth = `<path d="M 53 66 Q 60 60 67 66" fill="none" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+        extras = `<path d="M 79 27 L 82 31 L 86 29 M 81 35 L 85 33" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round"/>`;
+      } else if (mood === "excited") {
+        mouth = `<path d="M 52 60 Q 60 72 68 60 Z" fill="#16354d"/><path d="M 55 66 Q 60 63 65 66 Q 60 70 55 66 Z" fill="#fb7185"/>`;
+        arms = `<path d="M 38 79 Q 22 72 20 62 Q 25 58 29 63 Q 33 70 39 74 M 82 79 Q 98 72 100 62 Q 95 58 91 63 Q 87 70 81 74" fill="#76d3b1" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+      } else if (mood === "shy") {
+        mouth = `<path d="M 52 64 Q 55 61 58 64 Q 61 61 64 64 Q 67 61 69 64" fill="none" stroke="#16354d" stroke-width="2.2" stroke-linecap="round"/>`;
+        extras = `<path d="M 83 36 Q 87 42 83 45 Q 79 42 83 36 Z" fill="#bae6fd" stroke="#0284c7" stroke-width="1.4"/>`;
+      }
+
+      return `<svg viewBox="0 0 120 132" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="${headGradId}" x1="20%" y1="0%" x2="80%" y2="100%"><stop offset="0%" stop-color="#8be36b"/><stop offset="55%" stop-color="#5ec99a"/><stop offset="100%" stop-color="#3fa3c4"/></linearGradient></defs><ellipse cx="60" cy="123" rx="28" ry="5" fill="rgba(11,37,69,0.14)"/><path d="M 44 108 L 43 119 Q 43 123 50 122 Q 55 122 55 117 L 55 108 Z M 65 108 L 65 117 Q 65 122 70 122 Q 77 123 77 119 L 76 108 Z" fill="#63c7b2" stroke="#16354d" stroke-width="2.2"/>${arms}<path d="M 38 75 L 82 75 L 87 110 Q 60 113 33 110 Z" fill="#fff" stroke="#16354d" stroke-width="2.3" stroke-linejoin="round"/><polygon points="52,75 68,75 60,87" fill="#a7f3d0" stroke="#16354d" stroke-width="1.8"/><line x1="60" y1="87" x2="60" y2="111" stroke="#16354d" stroke-width="1.8"/><circle cx="63" cy="95" r="2" fill="#fff" stroke="#16354d" stroke-width="1.5"/><circle cx="63" cy="103" r="2" fill="#fff" stroke="#16354d" stroke-width="1.5"/><rect x="68" y="83" width="13" height="9" rx="2" fill="#fff" stroke="#16354d" stroke-width="1.4"/><path d="M 71 89 Q 73 85 76 86 Q 75 90 71 89 Z" fill="#22c55e" stroke="#16354d" stroke-width="0.9"/><circle cx="60" cy="48" r="30" fill="url(#${headGradId})" stroke="#16354d" stroke-width="2.5"/><path d="M 60 36 C 53 28, 36 32, 35 48 C 34 62, 46 72, 60 72 C 74 72, 86 62, 85 48 C 84 32, 67 28, 60 36 Z" fill="#e6f9df" stroke="#16354d" stroke-width="1.8"/><ellipse cx="42" cy="60" rx="4.5" ry="2.5" fill="${blush}" opacity="0.85"/><ellipse cx="78" cy="60" rx="4.5" ry="2.5" fill="${blush}" opacity="0.85"/>${brows}<circle cx="46" cy="52" r="6.3" fill="#16354d"/><circle cx="44.5" cy="50" r="2.2" fill="#fff"/><circle cx="74" cy="52" r="6.3" fill="#16354d"/><circle cx="72.5" cy="50" r="2.2" fill="#fff"/>${mouth}${extras}</svg>`;
+    }
+
+    function renderMascotInto(elementId, mood = "neutral") {
+      const container = document.getElementById(elementId);
+      if (!container) return;
+      const imgPath = MASCOT_FILES[mood] || MASCOT_FILES.neutral;
+      const svgMarkup = buildMascotSvg(mood);
+      container.innerHTML = `<img src="${imgPath}" alt="3BT1 Maskottchen" style="width:100%; height:100%; object-fit:contain; display:block;" onerror="this.parentElement.innerHTML = decodeURIComponent(this.dataset.fallback);" data-fallback="${encodeURIComponent(svgMarkup)}" />`;
+    }
+
+    renderMascotInto("login-btn-mascot", "happy");
+    renderMascotInto("nav-btn-mascot", "happy");
+
+    // ================= ACCOUNTS =================
+    function getAccounts() { return safeJsonGet(ACCOUNTS_KEY, {}); }
+    function saveAccounts(obj) { localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(obj)); }
+
+    function ensureAccount(id, role) {
+      const safeId = String(id || (role === "admin" ? "admin" : "schueler"));
+      const accounts = getAccounts();
+      if (!accounts[safeId]) {
+        const defaultName = role === "admin" ? "Admin" : (safeId.includes("@") ? safeId.split("@")[0] : safeId);
+        accounts[safeId] = {
+          id: safeId, role: role || "student",
+          username: defaultName,
+          titleText: role === "admin" ? "👑 Klassen-Boss" : "",
+          titleGlow: role === "admin" ? "glow-gold" : "",
+          avatar: { outfit: "white_tee", hair: "none", eyes: "normal", mouth: "neutral" }
+        };
+        saveAccounts(accounts);
+      }
+      return accounts[safeId];
+    }
+
+    function getCurrentAccount() {
+      const session = getSession();
+      if (!session) return null;
+      return ensureAccount(session.userId, session.role);
+    }
+
+    function renderTitleBadgeHtml(titleText, titleGlow) {
+      if (!titleText) return "";
+      return `<span class="player-title ${esc(titleGlow || "glow-cyber")}">${esc(titleText)}</span>`;
+    }
+
+    function updateNavProfileUI() {
+      const acc = getCurrentAccount();
+      if (!acc) return;
+      renderAvatarStage("nav-avatar-slot", acc.avatar, false);
+      document.getElementById("nav-username").textContent = acc.username;
+      document.getElementById("nav-title-slot").innerHTML = renderTitleBadgeHtml(acc.titleText, acc.titleGlow);
+    }
+
+    // ================= LOGIN =================
+    function switchLoginRole(role) {
+      currentLoginRole = role;
+      const emailGroup = document.getElementById("email-group");
+      const emailInput = document.getElementById("email-input");
+      const pwLabel = document.getElementById("password-label");
+      document.getElementById("login-error").classList.add("hidden");
+      document.getElementById("tab-student").classList.toggle("active", role === "student");
+      document.getElementById("tab-admin").classList.toggle("active", role === "admin");
+
+      if (role === "admin") {
+        emailGroup.classList.add("hidden"); emailInput.required = false; pwLabel.textContent = "Admin-Passwort";
+      } else {
+        emailGroup.classList.remove("hidden"); emailInput.required = true; pwLabel.textContent = "Klassen-Passwort";
+      }
+      if (isTourActive && tourType === "login") requestAnimationFrame(repositionTour);
+    }
+
+    function showLoginError(msg, mood = "angry") {
+      document.getElementById("login-error-text").textContent = msg;
+      renderMascotInto("login-error-mascot", mood);
+      document.getElementById("login-error").classList.remove("hidden");
+      if (isTourActive) requestAnimationFrame(repositionTour);
+    }
+
+    function handleLogin(e) {
+      e.preventDefault();
+      const email = document.getElementById("email-input").value.trim().toLowerCase();
+      const password = document.getElementById("password-input").value;
+      document.getElementById("login-error").classList.add("hidden");
+
+      if (currentLoginRole === "admin") {
+        if (password === ADMIN_PW) {
+          ensureAccount("admin", "admin");
+          localStorage.setItem("3bt1_session", JSON.stringify({ role: "admin", userId: "admin" }));
+          if (isTourActive && tourType === "login") endTour(true);
+          showDashboard();
+        } else {
+          showLoginError("Falsches Admin-Passwort! Überprüfe deine Eingabe.", "angry");
+        }
+      } else {
+        if (!email.includes("@")) { showLoginError("Bitte gib eine gültige E-Mail-Adresse ein.", "worried"); return; }
+        if (password === STUDENT_PW) {
+          ensureAccount(email, "student");
+          localStorage.setItem("3bt1_session", JSON.stringify({ role: "student", userId: email }));
+          if (isTourActive && tourType === "login") endTour(true);
+          showDashboard();
+        } else {
+          showLoginError("Falsches Klassen-Passwort! Frag zur Not in der Klasse nach.", "angry");
+        }
+      }
+    }
+
+    function logout() {
+      endTour(false);
+      localStorage.removeItem("3bt1_session");
+      document.getElementById("dashboard-screen").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+      document.getElementById("password-input").value = "";
+      document.getElementById("login-error").classList.add("hidden");
+    }
+
+    function showDashboard() {
+      const session = getSession();
+      if (!session) { logout(); return; }
+
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("dashboard-screen").classList.remove("hidden");
+
+      const isAdmin = session.role === "admin";
+      document.getElementById("nav-tab-inbox").classList.toggle("hidden", !isAdmin);
+      document.getElementById("nav-tab-users").classList.toggle("hidden", !isAdmin);
+
+      updateNavProfileUI();
+      switchMainView("tests");
+      updateDonationCount();
+      renderTests();
+
+      if (!localStorage.getItem(TOUR_DASH_KEY)) {
+        setTimeout(() => startDashboardTour(), 350);
+      }
+    }
+
+    // ================= ANSICHTEN =================
+    function switchMainView(view) {
+      const session = getSession();
+      if ((view === "inbox" || view === "users") && (!session || session.role !== "admin")) return;
+
+      ["tests", "donate", "profile", "inbox", "users"].forEach(v => {
+        const sec = document.getElementById("view-" + v);
+        const tab = document.getElementById("nav-tab-" + v);
+        if (sec) sec.classList.toggle("hidden", view !== v);
+        if (tab) tab.classList.toggle("active", view === v);
+      });
+
+      if (view === "profile") openProfileEditor();
+      if (view === "inbox") renderDonations();
+      if (view === "users") renderUsersAdmin();
+      if (isTourActive) requestAnimationFrame(repositionTour);
+    }
+
+    // ================= PROFIL & AVATAR EDITOR =================
+    function openProfileEditor() {
+      const acc = getCurrentAccount();
+      if (!acc) return;
+      document.getElementById("profile-save-msg").classList.add("hidden");
+      document.getElementById("profile-username-input").value = acc.username;
+      document.getElementById("profile-preview-name").textContent = acc.username;
+      document.getElementById("profile-preview-title").innerHTML = renderTitleBadgeHtml(acc.titleText, acc.titleGlow);
+      document.getElementById("profile-preview-email").textContent = acc.role === "admin" ? "Admin-Account" : acc.id;
+
+      draftAvatar = { outfit: "white_tee", hair: "none", eyes: "normal", mouth: "neutral", ...(acc.avatar || {}) };
+      renderAvatarStage("profile-avatar-preview", draftAvatar, true);
+      renderAvatarPartGrid();
+    }
+
+    function liveUpdateProfileName() {
+      const val = document.getElementById("profile-username-input").value.trim();
+      document.getElementById("profile-preview-name").textContent = val || "Benutzer";
+    }
+
+    function switchAvatarCategory(cat, btn) {
+      currentEditorCategory = cat;
+      document.querySelectorAll(".editor-cat-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderAvatarPartGrid();
+    }
+
+    function renderAvatarPartGrid() {
+      const grid = document.getElementById("avatar-part-grid");
+      const parts = AVATAR_PARTS[currentEditorCategory] || [];
+      const currentVal = draftAvatar[currentEditorCategory];
+
+      grid.innerHTML = parts.map(part => {
+        const selected = currentVal === part.id;
+        let thumbHtml = "";
+        if (currentEditorCategory === "hair" && part.id === "none") {
+          thumbHtml = `<div style="line-height:72px; font-size:1.5rem;">🧑‍🦲</div>`;
+        } else {
+          let fallbackSvg = "";
+          if (currentEditorCategory === "outfit") fallbackSvg = buildOutfitSvg(part.id);
+          if (currentEditorCategory === "hair") fallbackSvg = buildHairSvg(part.id);
+          if (currentEditorCategory === "eyes") fallbackSvg = buildEyesSvg(part.id);
+          if (currentEditorCategory === "mouth") fallbackSvg = buildMouthSvg(part.id);
+          thumbHtml = `<img src="${part.file}" alt="${esc(part.label)}" style="width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply;" onerror="this.parentElement.innerHTML = decodeURIComponent(this.dataset.svg);" data-svg="${encodeURIComponent(fallbackSvg)}" />`;
+        }
+        return `
+          <button type="button" class="part-option ${selected ? "selected" : ""}" onclick="selectAvatarPart('${part.id}')">
+            <div class="part-thumb">${thumbHtml}</div>
+            <div class="part-label">${esc(part.label)}</div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function selectAvatarPart(partId) {
+      draftAvatar[currentEditorCategory] = partId;
+      renderAvatarStage("profile-avatar-preview", draftAvatar, true);
+      renderAvatarPartGrid();
+    }
+
+    function saveCurrentProfile() {
+      const session = getSession();
+      if (!session) return;
+      const accounts = getAccounts();
+      const acc = ensureAccount(session.userId, session.role);
+
+      const newName = document.getElementById("profile-username-input").value.trim();
+      acc.username = newName || acc.username;
+      acc.avatar = { ...draftAvatar };
+      accounts[session.userId] = acc;
+      saveAccounts(accounts);
+
+      updateNavProfileUI();
+      document.getElementById("profile-preview-name").textContent = acc.username;
+      renderMascotInto("profile-save-mascot", "excited");
+      document.getElementById("profile-save-msg").classList.remove("hidden");
+    }
+
+    // ================= ADMIN BENUTZER & TITEL =================
+    function renderUsersAdmin() {
+      const grid = document.getElementById("users-admin-grid");
+      const accounts = Object.values(getAccounts());
+      if (accounts.length === 0) { grid.innerHTML = `<div class="empty-state"><h3>Noch keine Accounts</h3></div>`; return; }
+
+      grid.innerHTML = accounts.map((acc, idx) => {
+        const safeId = esc(acc.id);
+        return `
+          <div class="user-admin-card">
+            <div class="user-admin-head">
+              <div id="admin-user-av-${idx}" style="width:64px; height:64px;"></div>
+              <div style="min-width:0; flex:1;">
+                <div style="font-weight:800; color:var(--navy); font-size:1.05rem; margin-bottom:4px;">${esc(acc.username)}</div>
+                <div>${renderTitleBadgeHtml(acc.titleText, acc.titleGlow) || '<span style="font-size:0.78rem; color:var(--text-muted);">Kein Titel vergeben</span>'}</div>
+                <small style="color:var(--text-muted); display:block; margin-top:4px; word-break:break-all;">${acc.role === "admin" ? "👑 Admin" : safeId}</small>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Benutzername ändern</label>
+              <input type="text" id="admin-uname-${idx}" value="${esc(acc.username)}" maxlength="24" />
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Spielertitel</label>
+              <input type="text" id="admin-utitle-${idx}" value="${esc(acc.titleText)}" maxlength="24" placeholder="z.B. Bio-Legende, Spenden-König..." />
+              <div class="preset-chips">
+                <button type="button" class="preset-chip" onclick="applyTitlePreset(${idx}, '🧬 Bio-Genie', 'glow-plasma')">🧬 Bio-Genie</button>
+                <button type="button" class="preset-chip" onclick="applyTitlePreset(${idx}, '⚡ Labor-Profi', 'glow-cyber')">⚡ Labor-Profi</button>
+                <button type="button" class="preset-chip" onclick="applyTitlePreset(${idx}, '👑 Spenden-König', 'glow-gold')">👑 Spenden-König</button>
+                <button type="button" class="preset-chip" onclick="applyTitlePreset(${idx}, '🌌 3BT1-Legende', 'glow-holo')">🌌 3BT1-Legende</button>
+              </div>
+            </div>
+            <div class="form-group" style="margin-bottom:0;">
+              <label>Leuchteffekt</label>
+              <select id="admin-uglow-${idx}">
+                ${GLOW_STYLES.map(g => `<option value="${g.id}" ${acc.titleGlow === g.id ? "selected" : ""}>${g.label}</option>`).join("")}
+              </select>
+            </div>
+            <button type="button" class="btn-primary" onclick="adminSaveUser('${safeId}', ${idx})">Speichern</button>
+          </div>
+        `;
+      }).join("");
+
+      accounts.forEach((acc, idx) => renderAvatarStage("admin-user-av-" + idx, acc.avatar, false));
+    }
+
+    function applyTitlePreset(idx, text, glow) {
+      document.getElementById("admin-utitle-" + idx).value = text;
+      document.getElementById("admin-uglow-" + idx).value = glow;
+    }
+
+    function adminSaveUser(userId, idx) {
+      const accounts = getAccounts();
+      const acc = accounts[userId];
+      if (!acc) return;
+
+      const newName = document.getElementById("admin-uname-" + idx).value.trim();
+      const newTitle = document.getElementById("admin-utitle-" + idx).value.trim();
+      const newGlow = document.getElementById("admin-uglow-" + idx).value;
+
+      if (newName) acc.username = newName;
+      acc.titleText = newTitle;
+      acc.titleGlow = newTitle ? (newGlow || "glow-cyber") : "";
+      accounts[userId] = acc;
+      saveAccounts(accounts);
+
+      const session = getSession();
+      if (session && session.userId === userId) updateNavProfileUI();
+      renderUsersAdmin();
+    }
+
+    // ================= TESTS =================
+    function getSubjectMeta(subject) { return SUBJECT_META[subject] || { label: subject, cls: "tag-biologie" }; }
+
+    function filterTests(subject, btn) {
+      currentFilter = subject;
+      document.querySelectorAll("#view-tests .filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTests();
+      if (isTourActive) requestAnimationFrame(repositionTour);
+    }
+
+    function renderTests() {
+      const grid = document.getElementById("test-grid");
+      const filteredTests = TESTS.filter(t => currentFilter === "all" || t.subject === currentFilter);
+      if (filteredTests.length === 0) {
+        grid.innerHTML = `<div class="empty-state"><div id="empty-tests-mascot" style="width:78px;height:86px;margin:0 auto 10px;"></div><h3>Noch keine Tests vorhanden</h3><p>Sobald ein Test ansteht, werden hier Zusammenfassungen, Aufgaben und Mindmaps veröffentlicht.</p></div>`;
+        renderMascotInto("empty-tests-mascot", "neutral");
+        return;
+      }
+      grid.innerHTML = filteredTests.map(test => {
+        const meta = getSubjectMeta(test.subject);
+        return `<div class="test-card" onclick="openTestDetail(${test.id})"><div><div class="card-top"><span class="subject-tag ${meta.cls}">${meta.label}</span><span class="test-date">${esc(test.date)}</span></div><h3>${esc(test.title)}</h3><p>${esc(test.desc)}</p></div><div class="card-footer"><span>Lernmaterial öffnen</span><span>→</span></div></div>`;
+      }).join("");
+    }
+
+    // ================= SPENDEN =================
+    function getDonations() { return safeJsonGet(DONATIONS_KEY, []); }
+    function saveDonations(list) { localStorage.setItem(DONATIONS_KEY, JSON.stringify(list)); updateDonationCount(); }
+    function updateDonationCount() { const el = document.getElementById("donation-count"); if (el) el.textContent = getDonations().length; }
+
+    function compressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const maxDim = 1200;
+            let w = img.width, h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+              else { w = Math.round((w * maxDim) / h); h = maxDim; }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w; canvas.height = h;
+            canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL("image/jpeg", 0.75));
+          };
+          img.onerror = reject; img.src = ev.target.result;
+        };
+        reader.onerror = reject; reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleDonationFiles(e) {
+      const files = Array.from(e.target.files);
+      document.getElementById("donate-error").classList.add("hidden");
+      for (const file of files) {
+        if (!file.type.startsWith("image/")) continue;
+        try { pendingImages.push(await compressImage(file)); }
+        catch { showDonateError("Ein Bild konnte nicht verarbeitet werden."); }
+      }
+      renderPendingPreviews();
+      e.target.value = "";
+    }
+
+    function removePendingImage(index) { pendingImages.splice(index, 1); renderPendingPreviews(); }
+
+    function renderPendingPreviews() {
+      const grid = document.getElementById("donate-preview-grid");
+      if (pendingImages.length === 0) { grid.classList.add("hidden"); grid.innerHTML = ""; return; }
+      grid.classList.remove("hidden");
+      grid.innerHTML = pendingImages.map((src, idx) => `<div class="preview-item"><img src="${src}" alt="Vorschau" /><button type="button" class="remove-preview" onclick="removePendingImage(${idx})">✕</button></div>`).join("");
+    }
+
+    function showDonateError(msg) {
+      document.getElementById("donate-error-text").textContent = msg;
+      renderMascotInto("donate-error-mascot", "shy");
+      document.getElementById("donate-error").classList.remove("hidden");
+    }
+
+    function submitDonation(e) {
+      e.preventDefault();
+      const subject = document.getElementById("donate-subject").value;
+      const note = document.getElementById("donate-note").value.trim();
+      document.getElementById("donate-error").classList.add("hidden");
+      document.getElementById("donate-success").classList.add("hidden");
+
+      if (!subject) { showDonateError("Bitte wähle zuerst ein Fach aus."); return; }
+      if (pendingImages.length === 0) { showDonateError("Bitte lade mindestens ein Foto deiner Mitschriften hoch."); return; }
+
+      const acc = getCurrentAccount();
+      const now = new Date();
+      const formattedDate = now.toLocaleDateString("de-DE") + ", " + now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+
+      const newDonation = {
+        id: Date.now(), subject, note: note || "Keine Bemerkung",
+        sender: acc ? `${acc.username} (${acc.id})` : "Unbekannt", date: formattedDate, images: [...pendingImages]
+      };
+
+      try {
+        const list = getDonations(); list.unshift(newDonation); saveDonations(list);
+      } catch {
+        showDonateError("Speicherplatz im Browser voll – bitte weniger oder kleinere Fotos hochladen."); return;
+      }
+
+      pendingImages = []; renderPendingPreviews(); e.target.reset();
+      renderMascotInto("donate-success-mascot", "excited");
+      document.getElementById("donate-success").classList.remove("hidden");
+    }
+
+    function filterDonations(subject, btn) {
+      currentDonationFilter = subject;
+      document.querySelectorAll("#view-inbox .filter-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderDonations();
+    }
+
+    function renderDonations() {
+      const container = document.getElementById("donation-list");
+      const donations = getDonations().filter(d => currentDonationFilter === "all" || d.subject === currentDonationFilter);
+      if (donations.length === 0) {
+        container.innerHTML = `<div class="empty-state"><div id="empty-inbox-mascot" style="width:78px;height:86px;margin:0 auto 10px;"></div><h3>Keine eingegangenen Spenden</h3><p>Sobald Mitschüler Fotos hochladen, erscheinen sie genau hier.</p></div>`;
+        renderMascotInto("empty-inbox-mascot", "neutral"); return;
+      }
+      container.innerHTML = donations.map(item => {
+        const meta = getSubjectMeta(item.subject);
+        return `<div class="donation-card"><div><div class="card-top"><span class="subject-tag ${meta.cls}">${meta.label}</span><span class="test-date">${esc(item.date)}</span></div><div style="font-weight:700;color:var(--navy);margin-bottom:4px;">${esc(item.note)}</div><div class="donation-meta">Von: ${esc(item.sender)} · ${item.images.length} Foto(s)</div></div><div class="donation-photos">${item.images.map(src => `<img src="${src}" alt="Mitschriften" onclick="openLightbox('${src}')" />`).join("")}</div><button class="btn-delete" onclick="deleteDonation(${item.id})">Erledigt / Löschen</button></div>`;
+      }).join("");
+    }
+
+    function deleteDonation(id) { saveDonations(getDonations().filter(d => d.id !== id)); renderDonations(); }
+    function openLightbox(src) { document.getElementById("lightbox-img").src = src; document.getElementById("lightbox-modal").classList.remove("hidden"); }
+
+    // ================= DETAIL MODAL =================
+    function openTestDetail(id) {
+      if (isTourActive) endTour(false);
+      activeTest = TESTS.find(t => t.id === id);
+      if (!activeTest) return;
+      const meta = getSubjectMeta(activeTest.subject);
+      const badge = document.getElementById("modal-subject");
+      badge.className = "subject-tag " + meta.cls; badge.textContent = meta.label;
+      document.getElementById("modal-title").textContent = activeTest.title;
+      document.getElementById("modal-date").textContent = activeTest.date;
+      switchDetailTab("summary", document.querySelector(".detail-tab"));
+      document.getElementById("detail-modal").classList.remove("hidden");
+    }
+
+    function switchDetailTab(type, btn) {
+      document.querySelectorAll(".detail-tab").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      const content = document.getElementById("modal-content");
+      if (type === "summary") content.textContent = activeTest.summary || "Noch keine Zusammenfassung hinterlegt.";
+      if (type === "tasks") content.textContent = activeTest.tasks || "Noch keine Aufgaben hinterlegt.";
+      if (type === "mindmap") content.textContent = activeTest.mindmap || "Noch keine Mindmap hinterlegt.";
+    }
+
+    function closeModal(id) { document.getElementById(id).classList.add("hidden"); }
+    function closeModalOnBackdrop(e, id) { if (e.target.id === id) closeModal(id); }
+
+    // ================= TUTORIAL =================
+    function startLoginTour() {
+      tourType = "login";
+      tourSteps = [
+        { target: null, mood: "excited", title: "Hey! Willkommen bei 3BT1! 👋", text: "Ich zeige dir kurz die Anmeldung. Du kannst während ich erkläre schon alles direkt ausfüllen und anklicken!" },
+        { target: "#login-role-tabs", sideAvoidTarget: "#login-card", prefer: "top", mood: "thinking", title: "Schüler oder Admin?", text: "Als Mitschüler bleibst du bei ‚Schüler-Login‘. Nur der Admin tippt hier auf ‚Admin-Login‘." },
+        { target: "#email-group", sideAvoidTarget: "#login-card", prefer: "top", skipIfAdmin: true, mood: "happy", title: "Deine E-Mail eintragen", text: "Tippe direkt ins Feld und gib deine Schul- oder Privat-E-Mail ein!" },
+        { target: "#password-group", sideAvoidTarget: "#login-card", prefer: "top", mood: "worried", title: "Passwort eingeben", text: "Gib jetzt das Passwort ein – pass auf, dass du dich nicht vertippst, sonst werde ich sauer!" },
+        { target: "#login-submit-btn", sideAvoidTarget: "#login-card", prefer: "bottom", mood: "excited", title: "Jetzt anmelden!", text: "Klick direkt auf ‚Anmelden‘! Drin zeige ich dir alle Tests und wie du deinen Charakter gestaltest." },
+        { target: "#mascot-login-btn", prefer: "bottom", mood: "shy", title: "Tutorial wiederholen?", text: "Du findest mich immer hier oben rechts – ein Klick und ich erkläre es nochmal!" }
+      ];
+      launchTour();
+    }
+
+    function startDashboardTour() {
+      const session = getSession();
+      if (!session) return;
+      tourType = "dashboard";
+      tourSteps = [
+        { target: null, mood: "excited", onEnter: () => switchMainView("tests"), title: "Willkommen auf der Plattform! 🎉", text: "Ich führe dich jetzt durch alle Bereiche – du kannst alles im hellen Rahmen direkt ausprobieren!" },
+        { target: "#test-filters", prefer: "bottom", mood: "thinking", onEnter: () => switchMainView("tests"), title: "Fächer direkt ausprobieren", text: "Tippe auf eines deiner 11 Fächer (z. B. Anatomie oder Organische Chemie), um nach Tests zu filtern." },
+        { target: "#test-grid", prefer: "top", mood: "happy", onEnter: () => switchMainView("tests"), title: "Alle Tests & Lernmaterial", text: "Hier stehen alle kommenden Tests mit Zusammenfassungen, Aufgaben und Mindmaps." },
+        { target: "#nav-tab-donate", prefer: "bottom", mood: "excited", onEnter: () => switchMainView("tests"), title: "Mitschriften spenden 📸", text: "Hier kannst du Fotos deiner Hefteinträge hochladen, damit der Admin Zusammenfassungen daraus macht!" },
+        { target: "#profile-username-group", prefer: "bottom", mood: "happy", onEnter: () => switchMainView("profile"), title: "Account personalisieren: Name 👤", text: "Hier in ‚Mein Profil & Avatar‘ kannst du deinen eigenen Benutzernamen eintragen!" },
+        { target: "#avatar-editor-controls", prefer: "top", mood: "excited", onEnter: () => switchMainView("profile"), title: "Deinen Charakter gestalten 🎨", text: "Kombiniere Outfits, Haare, Augen und Mund zu deinem persönlichen Avatar! Vergiss unten das Speichern nicht." }
+      ];
+
+      if (session.role === "admin") {
+        tourSteps.push({ target: "#nav-tab-inbox", prefer: "bottom", mood: "happy", onEnter: () => switchMainView("tests"), title: "Admin: Eingegangene Spenden 📥", text: "Hier landen alle Fotos, die deine Mitschüler gespendet haben." });
+        tourSteps.push({ target: "#nav-tab-users", prefer: "bottom", mood: "excited", onEnter: () => switchMainView("tests"), title: "Admin: Benutzernamen & Leucht-Titel 👑", text: "Hier kannst du alle Benutzernamen ändern und krass leuchtende Spielertitel vergeben!" });
+      }
+
+      tourSteps.push({ target: "#mascot-nav-btn", prefer: "bottom", mood: "shy", onEnter: () => switchMainView("tests"), title: "Ich bin immer hier oben!", text: "Klick jederzeit oben auf mich, um das Tutorial erneut zu starten. Viel Erfolg bei den Tests!" });
+      launchTour();
+    }
+
+    function launchTour() {
+      isTourActive = true;
+      tourIndex = 0;
+      document.body.classList.add("tour-running");
+      window.addEventListener("resize", repositionTour);
+      window.addEventListener("scroll", onTourScroll, true);
+      showCurrentTourStep();
+    }
+
+    function showCurrentTourStep() {
+      if (!isTourActive) return;
+      const step = tourSteps[tourIndex];
+      if (step.onEnter) step.onEnter();
+
+      renderMascotInto("tour-mascot-slot", step.mood || "neutral");
+      document.getElementById("tour-step-badge").textContent = `Schritt ${tourIndex + 1} von ${tourSteps.length}`;
+      document.getElementById("tour-title").textContent = step.title;
+      document.getElementById("tour-text").textContent = step.text;
+      document.getElementById("tour-prev-btn").classList.toggle("hidden", tourIndex === 0);
+      document.getElementById("tour-next-btn").textContent = tourIndex === tourSteps.length - 1 ? "Fertig ✓" : "Weiter →";
+      document.getElementById("tour-bubble-wrap").classList.remove("hidden");
+
+      const targetEl = step.target ? document.querySelector(step.target) : null;
+      if (targetEl && !targetEl.classList.contains("hidden")) {
+        targetEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        repositionTour();
+        clearTimeout(tourScrollTimer);
+        tourScrollTimer = setTimeout(repositionTour, 320);
+      } else {
+        repositionTour();
+      }
+    }
+
+    function onTourScroll() { if (isTourActive) requestAnimationFrame(repositionTour); }
+
+    function setBlockerRect(el, top, left, width, height) {
+      el.classList.remove("hidden", "full-dark");
+      el.style.top = Math.max(0, top) + "px"; el.style.left = Math.max(0, left) + "px";
+      el.style.width = Math.max(0, width) + "px"; el.style.height = Math.max(0, height) + "px";
+    }
+
+    function repositionTour() {
+      if (!isTourActive) return;
+      const step = tourSteps[tourIndex];
+      const spotlight = document.getElementById("tour-spotlight");
+      const bubbleWrap = document.getElementById("tour-bubble-wrap");
+      const bTopEl = document.getElementById("tour-block-top");
+      const bBotEl = document.getElementById("tour-block-bottom");
+      const bLeftEl = document.getElementById("tour-block-left");
+      const bRightEl = document.getElementById("tour-block-right");
+
+      const targetEl = step.target ? document.querySelector(step.target) : null;
+      const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+
+      if (!rect || rect.width === 0 || rect.height === 0) {
+        spotlight.classList.add("hidden");
+        bTopEl.classList.remove("hidden"); bTopEl.classList.add("full-dark");
+        bTopEl.style.top = ""; bTopEl.style.left = ""; bTopEl.style.width = ""; bTopEl.style.height = "";
+        bBotEl.classList.add("hidden"); bLeftEl.classList.add("hidden"); bRightEl.classList.add("hidden");
+
+        const bw = bubbleWrap.offsetWidth || 380, bh = bubbleWrap.offsetHeight || 180;
+        bubbleWrap.style.left = Math.max(10, Math.round((window.innerWidth - bw) / 2)) + "px";
+        bubbleWrap.style.top = Math.max(10, Math.round((window.innerHeight - bh) / 2)) + "px";
+        return;
+      }
+
+      const pad = 6;
+      const sTop = Math.max(2, Math.round(rect.top - pad));
+      const sLeft = Math.max(2, Math.round(rect.left - pad));
+      const sWidth = Math.min(window.innerWidth - 4, Math.round(rect.width + pad * 2));
+      const sHeight = Math.round(rect.height + pad * 2);
+      const sRight = sLeft + sWidth, sBottom = sTop + sHeight;
+
+      spotlight.classList.remove("hidden");
+      spotlight.style.top = sTop + "px"; spotlight.style.left = sLeft + "px";
+      spotlight.style.width = sWidth + "px"; spotlight.style.height = sHeight + "px";
+
+      setBlockerRect(bTopEl, 0, 0, window.innerWidth, sTop);
+      setBlockerRect(bBotEl, sBottom, 0, window.innerWidth, window.innerHeight - sBottom);
+      setBlockerRect(bLeftEl, sTop, 0, sLeft, sHeight);
+      setBlockerRect(bRightEl, sTop, sRight, window.innerWidth - sRight, sHeight);
+
+      const bw = bubbleWrap.offsetWidth || 380, bh = bubbleWrap.offsetHeight || 165;
+      const vw = window.innerWidth, vh = window.innerHeight, gap = 14;
+      const avoidEl = step.sideAvoidTarget ? document.querySelector(step.sideAvoidTarget) : null;
+      const avoidRect = (avoidEl && avoidEl.offsetParent !== null) ? avoidEl.getBoundingClientRect() : rect;
+
+      let placed = false, bLeft = 10, bTop = 10;
+      if (vw >= 840) {
+        if (vw - avoidRect.right >= bw + gap + 12) {
+          bLeft = Math.round(avoidRect.right + gap);
+          bTop = Math.max(12, Math.min(vh - bh - 12, Math.round(rect.top + rect.height / 2 - bh / 2)));
+          placed = true;
+        } else if (avoidRect.left >= bw + gap + 12) {
+          bLeft = Math.round(avoidRect.left - bw - gap);
+          bTop = Math.max(12, Math.min(vh - bh - 12, Math.round(rect.top + rect.height / 2 - bh / 2)));
+          placed = true;
+        }
+      }
+
+      if (!placed) {
+        bLeft = Math.max(10, Math.min(vw - bw - 10, Math.round(sLeft + sWidth / 2 - bw / 2)));
+        const spaceAbove = sTop, spaceBelow = vh - sBottom;
+        if (step.prefer === "top" && spaceAbove >= bh + gap) bTop = sTop - bh - gap;
+        else if (step.prefer === "bottom" && spaceBelow >= bh + gap) bTop = sBottom + gap;
+        else if (spaceBelow >= bh + gap) bTop = sBottom + gap;
+        else if (spaceAbove >= bh + gap) bTop = sTop - bh - gap;
+        else bTop = spaceAbove >= spaceBelow ? Math.max(8, sTop - bh - gap) : Math.min(vh - bh - 8, sBottom + gap);
+      }
+
+      bubbleWrap.style.left = bLeft + "px";
+      bubbleWrap.style.top = bTop + "px";
+    }
+
+    function nextTourStep() {
+      let nextIdx = tourIndex + 1;
+      if (tourType === "login" && currentLoginRole === "admin") {
+        while (nextIdx < tourSteps.length && tourSteps[nextIdx].skipIfAdmin) nextIdx++;
+      }
+      if (nextIdx < tourSteps.length) { tourIndex = nextIdx; showCurrentTourStep(); }
+      else endTour(true);
+    }
+
+    function prevTourStep() {
+      let prevIdx = tourIndex - 1;
+      if (tourType === "login" && currentLoginRole === "admin") {
+        while (prevIdx >= 0 && tourSteps[prevIdx].skipIfAdmin) prevIdx--;
+      }
+      if (prevIdx >= 0) { tourIndex = prevIdx; showCurrentTourStep(); }
+    }
+
+    function endTour(markDone) {
+      if (markDone) {
+        if (tourType === "login") localStorage.setItem(TOUR_LOGIN_KEY, "1");
+        if (tourType === "dashboard") localStorage.setItem(TOUR_DASH_KEY, "1");
+      }
+      isTourActive = false;
+      clearTimeout(tourScrollTimer);
+      document.body.classList.remove("tour-running");
+      window.removeEventListener("resize", repositionTour);
+      window.removeEventListener("scroll", onTourScroll, true);
+      ["tour-block-top", "tour-block-bottom", "tour-block-left", "tour-block-right", "tour-spotlight", "tour-bubble-wrap"]
+        .forEach(id => document.getElementById(id).classList.add("hidden"));
+    }
+
+    // ================= INITIALISIERUNG =================
+    if (getSession()) {
+      showDashboard();
+    } else if (!localStorage.getItem(TOUR_LOGIN_KEY)) {
+      setTimeout(() => startLoginTour(), 350);
+    }
+  </script>
+</body>
+</html>
+```
+
+*(Und falls das Tutorial nicht von selbst aufpoppt, weil du es schon einmal durchgeklickt oder übersprungen hast, klick einfach oben rechts auf **„Tutorial starten“** – dann startet es sofort wieder.)*
